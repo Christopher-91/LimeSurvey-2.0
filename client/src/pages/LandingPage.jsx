@@ -50,15 +50,6 @@ export const LandingPage = () => {
         <div className="ls-hero-grid">
           <div>
             <div className="ls-hero-eyebrow">
-              <span
-                style={{
-                  width: '7px',
-                  height: '7px',
-                  borderRadius: '50%',
-                  backgroundColor: '#4f46e5',
-                  display: 'inline-block',
-                }}
-              />
               <span>LimeSurvey Platform • Cryptographic Privacy &amp; AI Analytics</span>
             </div>
 

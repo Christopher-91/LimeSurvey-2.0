@@ -32,10 +32,16 @@ export const Navbar = () => {
           aria-label="LimeSurvey Home"
           onClick={() => setMobileOpen(false)}
         >
-          <img
-            src="https://www.limesurvey.org/images/limesurvey/svg/logo_limesurvey_head.svg"
-            alt="LimeSurvey"
-          />
+          <span
+            style={{
+              fontWeight: 700,
+              fontSize: '18px',
+              letterSpacing: '-0.035em',
+              color: '#0f172a',
+            }}
+          >
+            LimeSurvey
+          </span>
         </Link>
 
         {/* Desktop Navigation */}
