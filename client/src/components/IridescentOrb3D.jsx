@@ -18,10 +18,10 @@ const StaticRingFallback = () => (
         height: '74%',
         borderRadius: '50%',
         background:
-          'conic-gradient(from 140deg, rgba(219, 234, 254, 0.9), rgba(233, 213, 255, 0.85), rgba(167, 243, 208, 0.7), rgba(248, 250, 252, 0.95), rgba(219, 234, 254, 0.9))',
+          'conic-gradient(from 140deg, rgba(96, 165, 250, 0.92), rgba(167, 139, 250, 0.9), rgba(52, 211, 153, 0.85), rgba(224, 242, 254, 0.95), rgba(96, 165, 250, 0.92))',
         WebkitMask: 'radial-gradient(farthest-side, transparent 54%, #000 55%)',
         mask: 'radial-gradient(farthest-side, transparent 54%, #000 55%)',
-        boxShadow: '0 20px 45px -15px rgba(15, 23, 42, 0.12)',
+        boxShadow: '0 20px 45px -15px rgba(79, 70, 229, 0.22)',
         transform: 'rotate(-14deg) scaleY(0.88)',
       }}
     />
@@ -37,41 +37,41 @@ function createSoftStudioEnv(renderer) {
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color('#eef4ff');
+  envScene.background = new THREE.Color('#dbeafe');
 
   const panelGeo = new THREE.PlaneGeometry(12, 12);
 
-  // Pearl white overhead softbox
+  // Soft pearl highlight overhead
   const topPanel = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffffff'), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#f8fafc'), side: THREE.DoubleSide })
   );
   topPanel.position.set(0, 7, 1);
   topPanel.rotation.x = Math.PI / 2;
   envScene.add(topPanel);
 
-  // Icy blue left fill
+  // Rich sky blue left fill
   const leftPanel = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#bae6fd'), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#60a5fa'), side: THREE.DoubleSide })
   );
   leftPanel.position.set(-7, 1, 2);
   leftPanel.rotation.y = Math.PI / 2;
   envScene.add(leftPanel);
 
-  // Soft lavender right fill
+  // Soft lavender / indigo right fill
   const rightPanel = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ddd6fe'), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#a78bfa'), side: THREE.DoubleSide })
   );
   rightPanel.position.set(7, 0.5, 2);
   rightPanel.rotation.y = -Math.PI / 2;
   envScene.add(rightPanel);
 
-  // Subtle mint lower bounce
+  // LimeSurvey emerald-mint lower bounce
   const bottomPanel = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#a7f3d0'), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#34d399'), side: THREE.DoubleSide })
   );
   bottomPanel.position.set(0, -7, 1);
   bottomPanel.rotation.x = -Math.PI / 2;
@@ -175,6 +175,13 @@ export const IridescentOrb3D = () => {
       // Precompute parametric ring angles (u along major circle, v around tube cross-section)
       const uAngles = new Float32Array(vertexCount);
       const vAngles = new Float32Array(vertexCount);
+      const colors = new Float32Array(vertexCount * 3);
+
+      const cBlue = new THREE.Color('#93c5fd');
+      const cLavender = new THREE.Color('#c4b5fd');
+      const cMint = new THREE.Color('#6ee7b7');
+      const cIndigo = new THREE.Color('#a5b4fc');
+      const tmpColor = new THREE.Color();
 
       for (let i = 0; i < vertexCount; i++) {
         const x = posAttr.getX(i);
@@ -187,7 +194,19 @@ export const IridescentOrb3D = () => {
 
         uAngles[i] = u;
         vAngles[i] = v;
+
+        // Smooth, cohesive color blend around the ring: blue -> lavender -> mint -> indigo
+        const phase = ((u + Math.PI) / (2 * Math.PI)) * 4;
+        const seg = Math.floor(phase) % 4;
+        const frac = phase - Math.floor(phase);
+        const palette = [cBlue, cLavender, cMint, cIndigo];
+        tmpColor.copy(palette[seg]).lerp(palette[(seg + 1) % 4], frac);
+
+        colors[i * 3] = tmpColor.r;
+        colors[i * 3 + 1] = tmpColor.g;
+        colors[i * 3 + 2] = tmpColor.b;
       }
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
       const sculptTwistedTorus = (time) => {
         const arr = posAttr.array;
@@ -222,46 +241,47 @@ export const IridescentOrb3D = () => {
       };
 
       material = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color('#f4f7ff'),
-        roughness: 0.11,
-        metalness: 0.04,
+        vertexColors: true,
+        color: new THREE.Color('#ffffff'),
+        roughness: 0.12,
+        metalness: 0.05,
         clearcoat: 1.0,
         clearcoatRoughness: 0.06,
-        iridescence: 0.68,
-        iridescenceIOR: 1.31,
-        iridescenceThicknessRange: [210, 420],
-        sheen: 0.75,
-        sheenRoughness: 0.28,
-        sheenColor: new THREE.Color('#ddd6fe'),
-        envMapIntensity: 1.15,
+        iridescence: 0.92,
+        iridescenceIOR: 1.33,
+        iridescenceThicknessRange: [200, 520],
+        sheen: 0.85,
+        sheenRoughness: 0.25,
+        sheenColor: new THREE.Color('#a78bfa'),
+        envMapIntensity: 1.35,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.9,
       });
 
       ringMesh = new THREE.Mesh(geometry, material);
       ringMesh.rotation.set(0.42, -0.35, 0.18);
       scene.add(ringMesh);
 
-      // Cohesive lighting: pearl white, icy blue, soft lavender, mint, faint navy
-      const ambient = new THREE.AmbientLight('#f8fafc', 0.9);
+      // Cohesive lighting: pearl white, icy blue, soft lavender, emerald-mint, faint navy
+      const ambient = new THREE.AmbientLight('#f8fafc', 0.65);
       scene.add(ambient);
 
-      const hemi = new THREE.HemisphereLight('#e0f2fe', '#ede9fe', 0.95);
+      const hemi = new THREE.HemisphereLight('#bae6fd', '#ddd6fe', 0.85);
       scene.add(hemi);
 
-      const icyKey = new THREE.DirectionalLight('#bae6fd', 1.5);
+      const icyKey = new THREE.DirectionalLight('#60a5fa', 1.65);
       icyKey.position.set(4, 4, 4);
       scene.add(icyKey);
 
-      const lavenderFill = new THREE.PointLight('#ddd6fe', 2.4, 14);
+      const lavenderFill = new THREE.PointLight('#a78bfa', 2.8, 14);
       lavenderFill.position.set(-3.5, 2.2, 3.5);
       scene.add(lavenderFill);
 
-      const mintAccent = new THREE.PointLight('#a7f3d0', 1.9, 14);
+      const mintAccent = new THREE.PointLight('#34d399', 2.4, 14);
       mintAccent.position.set(2.8, -3.2, 3.2);
       scene.add(mintAccent);
 
-      const navyDepth = new THREE.DirectionalLight('#1e3a8a', 0.45);
+      const navyDepth = new THREE.DirectionalLight('#1e3a8a', 0.55);
       navyDepth.position.set(-2, -4, -3);
       scene.add(navyDepth);
 
