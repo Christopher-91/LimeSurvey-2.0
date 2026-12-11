@@ -42,12 +42,12 @@ export const IridescentBackdrop = ({ variant = 'hero' }) => {
           bottom: isCompact ? '-120px' : '-150px',
           right: isCompact ? '18%' : '22%',
           background:
-            'radial-gradient(circle, rgba(196, 181, 253, 0.45) 0%, rgba(167, 243, 208, 0.25) 60%, transparent 78%)',
+            'radial-gradient(circle, rgba(196, 181, 253, 0.45) 0%, rgba(199, 210, 254, 0.28) 60%, transparent 78%)',
           animationDelay: '-7s',
         }}
       />
 
-      {/* Soft mint accent orb */}
+      {/* Soft ice-cyan accent orb */}
       <div
         className="ls-iridescent-orb"
         style={{
@@ -56,7 +56,7 @@ export const IridescentBackdrop = ({ variant = 'hero' }) => {
           top: '15%',
           left: isCompact ? '-90px' : '-110px',
           background:
-            'radial-gradient(circle, rgba(167, 243, 208, 0.35) 0%, rgba(219, 234, 254, 0.2) 60%, transparent 80%)',
+            'radial-gradient(circle, rgba(186, 230, 253, 0.4) 0%, rgba(219, 234, 254, 0.22) 60%, transparent 80%)',
           animationDelay: '-14s',
         }}
       />

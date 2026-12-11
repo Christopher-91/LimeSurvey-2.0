@@ -18,7 +18,7 @@ const StaticRingFallback = () => (
         height: '74%',
         borderRadius: '50%',
         background:
-          'conic-gradient(from 140deg, rgba(96, 165, 250, 0.92), rgba(167, 139, 250, 0.9), rgba(52, 211, 153, 0.85), rgba(224, 242, 254, 0.95), rgba(96, 165, 250, 0.92))',
+          'conic-gradient(from 140deg, rgba(96, 165, 250, 0.92), rgba(167, 139, 250, 0.9), rgba(125, 211, 252, 0.85), rgba(248, 250, 252, 0.95), rgba(96, 165, 250, 0.92))',
         WebkitMask: 'radial-gradient(farthest-side, transparent 54%, #000 55%)',
         mask: 'radial-gradient(farthest-side, transparent 54%, #000 55%)',
         boxShadow: '0 20px 45px -15px rgba(79, 70, 229, 0.22)',
@@ -68,10 +68,10 @@ function createSoftStudioEnv(renderer) {
   rightPanel.rotation.y = -Math.PI / 2;
   envScene.add(rightPanel);
 
-  // LimeSurvey emerald-mint lower bounce
+  // Icy cyan-blue lower bounce
   const bottomPanel = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#34d399'), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#7dd3fc'), side: THREE.DoubleSide })
   );
   bottomPanel.position.set(0, -7, 1);
   bottomPanel.rotation.x = -Math.PI / 2;
@@ -179,8 +179,8 @@ export const IridescentOrb3D = () => {
 
       const cBlue = new THREE.Color('#93c5fd');
       const cLavender = new THREE.Color('#c4b5fd');
-      const cMint = new THREE.Color('#6ee7b7');
-      const cIndigo = new THREE.Color('#a5b4fc');
+      const cCyan = new THREE.Color('#7dd3fc');
+      const cIndigo = new THREE.Color('#818cf8');
       const tmpColor = new THREE.Color();
 
       for (let i = 0; i < vertexCount; i++) {
@@ -199,7 +199,7 @@ export const IridescentOrb3D = () => {
         const phase = ((u + Math.PI) / (2 * Math.PI)) * 4;
         const seg = Math.floor(phase) % 4;
         const frac = phase - Math.floor(phase);
-        const palette = [cBlue, cLavender, cMint, cIndigo];
+        const palette = [cBlue, cLavender, cCyan, cIndigo];
         tmpColor.copy(palette[seg]).lerp(palette[(seg + 1) % 4], frac);
 
         colors[i * 3] = tmpColor.r;
@@ -277,9 +277,9 @@ export const IridescentOrb3D = () => {
       lavenderFill.position.set(-3.5, 2.2, 3.5);
       scene.add(lavenderFill);
 
-      const mintAccent = new THREE.PointLight('#34d399', 2.4, 14);
-      mintAccent.position.set(2.8, -3.2, 3.2);
-      scene.add(mintAccent);
+      const cyanAccent = new THREE.PointLight('#7dd3fc', 2.4, 14);
+      cyanAccent.position.set(2.8, -3.2, 3.2);
+      scene.add(cyanAccent);
 
       const navyDepth = new THREE.DirectionalLight('#1e3a8a', 0.55);
       navyDepth.position.set(-2, -4, -3);

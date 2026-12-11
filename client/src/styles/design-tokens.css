@@ -2,10 +2,10 @@
   /* ==========================================================================
      Color Palette (Adaption Labs Minimalist Aesthetic + LimeSurvey Identity)
      ========================================================================== */
-  --ls-color-primary: #10b981;
-  --ls-color-primary-hover: #059669;
-  --ls-color-primary-active: #047857;
-  --ls-color-primary-subtle: #ecfdf5;
+  --ls-color-primary: #4f46e5;
+  --ls-color-primary-hover: #4338ca;
+  --ls-color-primary-active: #3730a3;
+  --ls-color-primary-subtle: #eef2ff;
 
   --ls-color-ink: #0f172a;
   --ls-color-ink-hover: #1e293b;
@@ -18,8 +18,8 @@
   /* Subtle Pastel & Iridescent Accents */
   --ls-color-pastel-blue: #dbeafe;
   --ls-color-pastel-lavender: #ede9fe;
-  --ls-color-pastel-mint: #d1fae5;
-  --ls-gradient-iridescent: linear-gradient(135deg, #e0e7ff 0%, #ede9fe 45%, #d1fae5 100%);
+  --ls-color-pastel-mint: #e0e7ff;
+  --ls-gradient-iridescent: linear-gradient(135deg, #dbeafe 0%, #ede9fe 50%, #e0e7ff 100%);
   --ls-gradient-text: linear-gradient(135deg, #0f172a 0%, #334155 60%, #4f46e5 100%);
 
   --ls-color-grape: #6366f1;
@@ -31,10 +31,10 @@
   --ls-color-blueberry: #93c5fd;
   --ls-color-litschi: #fda4af;
 
-  --ls-color-success: #10b981;
+  --ls-color-success: #4f46e5;
   --ls-color-warning: #f59e0b;
   --ls-color-danger: #ef4444;
-  --ls-color-info: #4f46e5;
+  --ls-color-info: #3b82f6;
 
   --ls-color-white: #ffffff;
   --ls-color-black: #000000;
@@ -53,8 +53,8 @@
   --ls-color-text-secondary: var(--ls-color-g-600);
   --ls-color-text-muted: var(--ls-color-g-700);
   --ls-color-text-inverse: var(--ls-color-white);
-  --ls-color-link: #059669;
-  --ls-color-link-hover: #047857;
+  --ls-color-link: #4f46e5;
+  --ls-color-link-hover: #3730a3;
 
   /* ==========================================================================
      Typography (Inter Display + IBM Plex Mono)

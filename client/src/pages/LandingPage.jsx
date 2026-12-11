@@ -55,7 +55,7 @@ export const LandingPage = () => {
                   width: '7px',
                   height: '7px',
                   borderRadius: '50%',
-                  backgroundColor: '#10b981',
+                  backgroundColor: '#4f46e5',
                   display: 'inline-block',
                 }}
               />
@@ -270,9 +270,9 @@ export const LandingPage = () => {
                         <span
                           className="ls-badge"
                           style={{
-                            backgroundColor: '#ecfdf5',
-                            color: '#047857',
-                            border: '1px solid rgba(16, 185, 129, 0.35)',
+                            backgroundColor: '#eef2ff',
+                            color: '#3730a3',
+                            border: '1px solid rgba(79, 70, 229, 0.25)',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '5px',
@@ -301,10 +301,10 @@ export const LandingPage = () => {
                           gap: '5px',
                           fontSize: '12px',
                           fontWeight: 500,
-                          color: '#059669',
+                          color: '#4f46e5',
                         }}
                       >
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
+                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#4f46e5' }} />
                         Active
                       </span>
                     </div>

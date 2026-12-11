@@ -222,10 +222,10 @@ export const AuditLogs = () => {
           <span style={{ fontSize: '12px', color: 'var(--ls-color-g-600)', textTransform: 'uppercase', fontWeight: 600 }}>
             Total Logins
           </span>
-          <div style={{ fontSize: '28px', fontWeight: 700, margin: '4px 0', color: '#16a34a' }}>
+          <div style={{ fontSize: '28px', fontWeight: 700, margin: '4px 0', color: '#4f46e5' }}>
             {stats ? stats.totalLogins : '—'}
           </div>
-          <span style={{ fontSize: '12px', color: '#16a34a' }}>
+          <span style={{ fontSize: '12px', color: '#4f46e5' }}>
             <i className="ri-login-box-line" /> Successful sign-ins
           </span>
         </div>
@@ -278,7 +278,7 @@ export const AuditLogs = () => {
               className="ls-btn ls-btn-sm"
               style={{
                 backgroundColor: actionFilter === 'LOGIN' ? '#ffffff' : 'transparent',
-                color: actionFilter === 'LOGIN' ? '#16a34a' : '#64748b',
+                color: actionFilter === 'LOGIN' ? '#4f46e5' : '#64748b',
                 boxShadow: actionFilter === 'LOGIN' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
                 border: 'none',
                 fontWeight: 600,
@@ -380,9 +380,9 @@ export const AuditLogs = () => {
                         <span
                           className="ls-badge"
                           style={{
-                            backgroundColor: isLogin ? '#ecfdf5' : '#f1f5f9',
-                            color: isLogin ? '#15803d' : '#475569',
-                            border: isLogin ? '1px solid #bbf7d0' : '1px solid #e2e8f0',
+                            backgroundColor: isLogin ? '#eef2ff' : '#f1f5f9',
+                            color: isLogin ? '#3730a3' : '#475569',
+                            border: isLogin ? '1px solid #c7d2fe' : '1px solid #e2e8f0',
                             fontSize: '11px',
                             fontWeight: 700,
                             letterSpacing: '0.4px',

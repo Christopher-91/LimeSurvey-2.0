@@ -64,9 +64,9 @@ export const VoterDashboard = () => {
                 <span
                   className="ls-badge"
                   style={{
-                    backgroundColor: '#ecfdf5',
-                    color: '#047857',
-                    border: '1px solid #10b981',
+                    backgroundColor: '#eef2ff',
+                    color: '#3730a3',
+                    border: '1px solid rgba(79, 70, 229, 0.3)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '4px',
@@ -87,18 +87,18 @@ export const VoterDashboard = () => {
               <div
                 style={{
                   padding: '12px 14px',
-                  backgroundColor: '#f0fdf4',
-                  border: '1px solid #bbf7d0',
+                  backgroundColor: '#f5f7ff',
+                  border: '1px solid #c7d2fe',
                   borderRadius: '6px',
                   marginBottom: '16px',
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: '10px',
                   fontSize: '13px',
-                  color: '#166534',
+                  color: '#3730a3',
                 }}
               >
-                <i className="ri-shield-check-fill" style={{ fontSize: '18px', color: '#16a34a', flexShrink: 0, marginTop: '1px' }} />
+                <i className="ri-shield-check-fill" style={{ fontSize: '18px', color: '#4f46e5', flexShrink: 0, marginTop: '1px' }} />
                 <div>
                   <strong>Zero-Knowledge Protocol Active:</strong> Your responses to this survey are cryptographically decoupled from your voter account and access code. 100% anonymous participation is guaranteed.
                 </div>

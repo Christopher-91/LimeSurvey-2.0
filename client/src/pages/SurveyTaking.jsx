@@ -544,7 +544,7 @@ const FileUploadQuestionInput = ({ question, value, onChange, error, lang = 'en'
 
 const CompletionLandingPage = ({ survey, selectedLang }) => {
   const theme = survey?.settings?.theme || {};
-  const accentColor = theme.accentColor || '#10b981';
+  const accentColor = theme.accentColor || '#4f46e5';
   const showLogo = Boolean(theme.showLogo && theme.logoUrl);
   const completion = theme.completion || {};
   const isZk = Boolean(survey?.zeroKnowledgeEnabled ?? survey?.zero_knowledge_enabled);
@@ -625,23 +625,23 @@ const CompletionLandingPage = ({ survey, selectedLang }) => {
               maxWidth: '520px',
               padding: '14px 18px',
               borderRadius: '8px',
-              backgroundColor: '#f0fdf4',
-              border: '1px solid #86efac',
+              backgroundColor: '#f5f7ff',
+              border: '1px solid #c7d2fe',
               textAlign: 'left',
               display: 'flex',
               alignItems: 'flex-start',
               gap: '12px',
             }}
           >
-            <i className="ri-shield-check-fill" style={{ fontSize: '24px', color: '#16a34a', flexShrink: 0, marginTop: '2px' }} />
+            <i className="ri-shield-check-fill" style={{ fontSize: '24px', color: '#4f46e5', flexShrink: 0, marginTop: '2px' }} />
             <div>
-              <div style={{ fontWeight: 600, fontSize: '14px', color: '#15803d', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ fontWeight: 600, fontSize: '14px', color: '#3730a3', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span>{getUiText('zkp_completed_title', selectedLang)}</span>
-                <span style={{ fontSize: '11px', padding: '1px 8px', borderRadius: '10px', backgroundColor: '#bbf7d0', color: '#14532d', fontWeight: 600 }}>
+                <span style={{ fontSize: '11px', padding: '1px 8px', borderRadius: '10px', backgroundColor: '#e0e7ff', color: '#312e81', fontWeight: 600 }}>
                   ZKP VERIFIED
                 </span>
               </div>
-              <div style={{ fontSize: '13px', color: '#166534', lineHeight: 1.5 }}>
+              <div style={{ fontSize: '13px', color: '#4338ca', lineHeight: 1.5 }}>
                 {getUiText('zkp_completed_desc', selectedLang)}
               </div>
             </div>
@@ -1046,7 +1046,7 @@ export const SurveyTaking = () => {
 
   const localizedSurvey = getLocalizedSurvey(survey, selectedLang);
   const theme = survey?.settings?.theme || {};
-  const accentColor = theme.accentColor || '#10b981';
+  const accentColor = theme.accentColor || '#4f46e5';
   const showLogo = Boolean(theme.showLogo && theme.logoUrl);
   const isZk = Boolean(survey?.zeroKnowledgeEnabled ?? survey?.zero_knowledge_enabled);
   const supportedLangs =
@@ -1135,9 +1135,9 @@ export const SurveyTaking = () => {
             <span
               className="ls-badge"
               style={{
-                backgroundColor: '#ecfdf5',
-                color: '#047857',
-                border: '1.5px solid #10b981',
+                backgroundColor: '#eef2ff',
+                color: '#3730a3',
+                border: '1.5px solid #4f46e5',
                 padding: '6px 14px',
                 fontSize: '13px',
                 fontWeight: 700,
@@ -1146,7 +1146,7 @@ export const SurveyTaking = () => {
                 alignItems: 'center',
                 gap: '6px',
                 letterSpacing: '0.025em',
-                boxShadow: '0 1px 3px rgba(16, 185, 129, 0.15)',
+                boxShadow: '0 1px 3px rgba(79, 70, 229, 0.15)',
               }}
             >
               <i className="ri-shield-keyhole-line" style={{ fontSize: '15px' }} />
@@ -1171,8 +1171,8 @@ export const SurveyTaking = () => {
               marginTop: '16px',
               padding: '14px 18px',
               borderRadius: '8px',
-              backgroundColor: '#f0fdf4',
-              border: '1px solid #86efac',
+              backgroundColor: '#f5f7ff',
+              border: '1px solid #c7d2fe',
               display: 'flex',
               alignItems: 'flex-start',
               gap: '14px',
@@ -1183,8 +1183,8 @@ export const SurveyTaking = () => {
                 width: '38px',
                 height: '38px',
                 borderRadius: '8px',
-                backgroundColor: '#dcfce7',
-                color: '#15803d',
+                backgroundColor: '#e0e7ff',
+                color: '#3730a3',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1195,17 +1195,17 @@ export const SurveyTaking = () => {
               <i className="ri-shield-check-fill" />
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 700, fontSize: '14.5px', color: '#166534', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ fontWeight: 700, fontSize: '14.5px', color: '#312e81', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span>{getUiText('zkp_banner_title', selectedLang)}</span>
-                <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '10px', backgroundColor: '#bbf7d0', color: '#14532d', fontWeight: 700 }}>
+                <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '10px', backgroundColor: '#e0e7ff', color: '#312e81', fontWeight: 700 }}>
                   100% ANONYMOUS
                 </span>
               </div>
-              <p style={{ margin: '4px 0 0 0', fontSize: '13.5px', color: '#15803d', lineHeight: 1.5 }}>
+              <p style={{ margin: '4px 0 0 0', fontSize: '13.5px', color: '#4338ca', lineHeight: 1.5 }}>
                 {getUiText('zkp_banner_desc', selectedLang)}
               </p>
               {token && (
-                <div style={{ marginTop: '8px', fontSize: '12.5px', color: '#166534', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ marginTop: '8px', fontSize: '12.5px', color: '#3730a3', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <i className="ri-lock-2-line" />
                   <span>{getUiText('zkp_token_note', selectedLang)}</span>
                 </div>
@@ -2025,13 +2025,13 @@ export const SurveyTaking = () => {
                   alignItems: 'center',
                   gap: '8px',
                   fontSize: '13px',
-                  color: '#047857',
-                  backgroundColor: '#f0fdf4',
+                  color: '#3730a3',
+                  backgroundColor: '#eef2ff',
                   padding: '6px 16px',
                   borderRadius: '20px',
-                  border: '1px solid #bbf7d0',
+                  border: '1px solid #c7d2fe',
                   fontWeight: 500,
-                  boxShadow: '0 1px 2px rgba(16, 185, 129, 0.08)',
+                  boxShadow: '0 1px 2px rgba(79, 70, 229, 0.08)',
                 }}
               >
                 <i className="ri-shield-keyhole-line" style={{ fontSize: '15px' }} />
