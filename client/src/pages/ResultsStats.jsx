@@ -57,7 +57,7 @@ const formatAnswerValue = (val, question) => {
                 transition: 'all 0.15s ease',
               }}
             >
-              <i className={getFileIcon(file.type, file.name)} style={{ color: 'var(--ls-color-primary, #10b981)', fontSize: '15px' }} />
+              <i className={getFileIcon(file.type, file.name)} style={{ color: 'var(--ls-color-primary, #4f46e5)', fontSize: '15px' }} />
               <span style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {file.name}
               </span>
@@ -110,7 +110,7 @@ const formatAnswerValue = (val, question) => {
           boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
         }}
       >
-        <i className={getFileIcon(val.type, val.name)} style={{ color: 'var(--ls-color-primary, #10b981)', fontSize: '15px' }} />
+        <i className={getFileIcon(val.type, val.name)} style={{ color: 'var(--ls-color-primary, #4f46e5)', fontSize: '15px' }} />
         <span style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {val.name}
         </span>
@@ -332,7 +332,7 @@ export const ResultsStats = () => {
             style={{
               backgroundColor: '#065f46',
               color: '#ffffff',
-              border: '1px solid #047857',
+              border: '1px solid #3730a3',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
@@ -467,8 +467,8 @@ export const ResultsStats = () => {
                       alignItems: 'center',
                       gap: '12px',
                       padding: '12px 16px',
-                      backgroundColor: '#ecfdf5',
-                      border: '1px solid #a7f3d0',
+                      backgroundColor: '#eef2ff',
+                      border: '1px solid #c7d2fe',
                       borderRadius: '8px',
                       color: '#065f46',
                     }}
@@ -478,7 +478,7 @@ export const ResultsStats = () => {
                         width: '38px',
                         height: '38px',
                         borderRadius: '50%',
-                        backgroundColor: '#10b981',
+                        backgroundColor: '#4f46e5',
                         color: '#ffffff',
                         display: 'flex',
                         alignItems: 'center',
@@ -518,7 +518,7 @@ export const ResultsStats = () => {
                           key={opt.code}
                           style={{
                             borderBottom: '1px solid #f1f5f9',
-                            backgroundColor: oIdx === 0 ? '#f0fdf4' : 'transparent',
+                            backgroundColor: oIdx === 0 ? '#f5f7ff' : 'transparent',
                           }}
                         >
                           <td style={{ padding: '10px 12px', fontWeight: 700 }}>
@@ -530,7 +530,7 @@ export const ResultsStats = () => {
                                 width: '32px',
                                 height: '26px',
                                 borderRadius: '4px',
-                                backgroundColor: oIdx === 0 ? '#10b981' : '#f1f5f9',
+                                backgroundColor: oIdx === 0 ? '#4f46e5' : '#f1f5f9',
                                 color: oIdx === 0 ? '#ffffff' : '#475569',
                                 fontSize: '12px',
                               }}
@@ -541,7 +541,7 @@ export const ResultsStats = () => {
                           <td style={{ padding: '10px 12px', fontWeight: 600, color: '#0f172a' }}>
                             {opt.text}
                           </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: '#059669' }}>
+                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: '#4338ca' }}>
                             {opt.averageRank}
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'center' }}>

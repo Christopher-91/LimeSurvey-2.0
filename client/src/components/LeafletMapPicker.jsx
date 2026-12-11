@@ -25,7 +25,7 @@ const userLocationIcon = L.divIcon({
   html: `
     <div style="position: relative; width: 22px; height: 22px;">
       <div style="position: absolute; width: 22px; height: 22px; border-radius: 50%; background-color: rgba(16, 185, 129, 0.35); animation: pulse 1.8s infinite;"></div>
-      <div style="position: absolute; top: 4px; left: 4px; width: 14px; height: 14px; border-radius: 50%; background-color: #10b981; border: 2.5px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3);"></div>
+      <div style="position: absolute; top: 4px; left: 4px; width: 14px; height: 14px; border-radius: 50%; background-color: #4f46e5; border: 2.5px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3);"></div>
     </div>
   `,
   iconSize: [22, 22],
@@ -397,7 +397,7 @@ export const LeafletMapPicker = ({
                 <div>Lat: <strong>{currentLat.toFixed(5)}°</strong></div>
                 <div>Lng: <strong>{currentLng.toFixed(5)}°</strong></div>
                 {distanceKm !== null && (
-                  <div style={{ marginTop: '3px', color: '#059669', fontWeight: 600 }}>
+                  <div style={{ marginTop: '3px', color: '#4338ca', fontWeight: 600 }}>
                     📏 {distanceKm} km from you
                   </div>
                 )}
@@ -459,7 +459,7 @@ export const LeafletMapPicker = ({
             }}
             title="Copy Latitude & Longitude"
           >
-            <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ color: copied ? '#10b981' : '#64748b' }} />
+            <i className={copied ? 'ri-check-line' : 'ri-file-copy-line'} style={{ color: copied ? '#4f46e5' : '#64748b' }} />
             {copied ? 'Copied!' : 'Coordinates'}
           </button>
         </div>
@@ -525,7 +525,7 @@ export const LeafletMapPicker = ({
                 gap: '5px',
               }}
             >
-              <i className={isLocating ? 'ri-loader-4-line ri-spin' : 'ri-navigation-line'} style={{ color: '#10b981' }} />
+              <i className={isLocating ? 'ri-loader-4-line ri-spin' : 'ri-navigation-line'} style={{ color: '#4f46e5' }} />
               {isLocating ? 'Locating...' : 'Get My Distance'}
             </button>
           )}
