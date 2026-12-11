@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
 import { IridescentBackdrop } from '../components/IridescentBackdrop.jsx';
+import { IridescentOrb3D } from '../components/IridescentOrb3D.jsx';
 import ukraineFlag from '../assets/ukraine-flag.svg';
 
 export const LandingPage = () => {
@@ -46,45 +47,54 @@ export const LandingPage = () => {
       <section className="ls-hero-section" aria-labelledby="hero-heading">
         <IridescentBackdrop variant="hero" />
 
-        <div style={{ position: 'relative', zIndex: 1, maxWidth: '720px' }}>
-          <div className="ls-hero-eyebrow">
-            <span
-              style={{
-                width: '7px',
-                height: '7px',
-                borderRadius: '50%',
-                backgroundColor: '#10b981',
-                display: 'inline-block',
-              }}
-            />
-            <span>LimeSurvey Platform • Cryptographic Privacy &amp; AI Analytics</span>
+        <div className="ls-hero-grid">
+          <div>
+            <div className="ls-hero-eyebrow">
+              <span
+                style={{
+                  width: '7px',
+                  height: '7px',
+                  borderRadius: '50%',
+                  backgroundColor: '#10b981',
+                  display: 'inline-block',
+                }}
+              />
+              <span>LimeSurvey Platform • Cryptographic Privacy &amp; AI Analytics</span>
+            </div>
+
+            <h1 id="hero-heading" className="ls-hero-title">
+              Every voice matters.
+            </h1>
+
+            <p className="ls-hero-subtitle" style={{ marginBottom: '32px' }}>
+              Intelligent surveys. Private voting. Decisions built on trust.
+            </p>
+
+            <div
+              className="ls-hero-actions"
+              style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}
+            >
+              <Link
+                to="/login?role=voter"
+                className="ls-btn ls-btn-primary ls-btn-lg"
+                style={{ borderRadius: '9999px', padding: '0 26px' }}
+              >
+                <i className="ri-key-2-line" />
+                <span>Enter Access Code</span>
+              </Link>
+              <Link
+                to="/login?role=admin"
+                className="ls-btn ls-btn-outline ls-btn-lg"
+                style={{ borderRadius: '9999px', padding: '0 24px', backgroundColor: 'rgba(255,255,255,0.85)' }}
+              >
+                <i className="ri-shield-user-line" />
+                <span>Administrator Sign In</span>
+              </Link>
+            </div>
           </div>
 
-          <h1 id="hero-heading" className="ls-hero-title">
-            Every voice matters.
-          </h1>
-
-          <p className="ls-hero-subtitle" style={{ marginBottom: '32px' }}>
-            Intelligent surveys. Private voting. Decisions built on trust.
-          </p>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <Link
-              to="/login?role=voter"
-              className="ls-btn ls-btn-primary ls-btn-lg"
-              style={{ borderRadius: '9999px', padding: '0 26px' }}
-            >
-              <i className="ri-key-2-line" />
-              <span>Enter Access Code</span>
-            </Link>
-            <Link
-              to="/login?role=admin"
-              className="ls-btn ls-btn-outline ls-btn-lg"
-              style={{ borderRadius: '9999px', padding: '0 24px', backgroundColor: 'rgba(255,255,255,0.85)' }}
-            >
-              <i className="ri-shield-user-line" />
-              <span>Administrator Sign In</span>
-            </Link>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <IridescentOrb3D />
           </div>
         </div>
       </section>

@@ -36,9 +36,6 @@ export const Navbar = () => {
             src="https://www.limesurvey.org/images/limesurvey/svg/logo_limesurvey_head.svg"
             alt="LimeSurvey"
           />
-          <span style={{ fontWeight: 700, fontSize: '16px', letterSpacing: '-0.03em', color: '#0f172a' }}>
-            LimeSurvey
-          </span>
         </Link>
 
         {/* Desktop Navigation */}
