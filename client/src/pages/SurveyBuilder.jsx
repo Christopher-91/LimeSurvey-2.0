@@ -2497,15 +2497,16 @@ export const SurveyBuilder = () => {
         padding: '32px 16px 90px 16px',
       }}
     >
-      <div style={{ maxWidth: '820px', margin: '0 auto', position: 'relative' }}>
+      <div className="ls-animate-in" style={{ maxWidth: '820px', margin: '0 auto', position: 'relative' }}>
         {/* Sticky Action Bar */}
         <div
           style={{
             position: 'sticky',
             top: '0px',
             zIndex: 40,
-            backgroundColor: 'rgba(248, 250, 252, 0.95)',
-            backdropFilter: 'blur(8px)',
+            backgroundColor: 'rgba(250, 250, 252, 0.88)',
+            backdropFilter: 'blur(14px)',
+            WebkitBackdropFilter: 'blur(14px)',
             padding: '12px 0 16px 0',
             marginBottom: '20px',
             display: 'flex',
@@ -2513,7 +2514,7 @@ export const SurveyBuilder = () => {
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '12px',
-            borderBottom: '1px solid #e2e8f0',
+            borderBottom: '1px solid rgba(15, 23, 42, 0.08)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>

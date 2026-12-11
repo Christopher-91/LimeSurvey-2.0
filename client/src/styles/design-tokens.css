@@ -1,56 +1,66 @@
 :root {
   /* ==========================================================================
-     Color Palette (LimeSurvey Sea_Green & Fruity Theme Tokens)
+     Color Palette (Adaption Labs Minimalist Aesthetic + LimeSurvey Identity)
      ========================================================================== */
-  --ls-color-primary: #14ae5c;
-  --ls-color-primary-hover: #11964f;
-  --ls-color-primary-active: #0e8042;
-  --ls-color-primary-subtle: #e8f7ef;
-  
-  --ls-color-action: #4200ff;
-  --ls-color-action-hover: #3500cc;
-  --ls-color-focus: #3bffb7;
+  --ls-color-primary: #10b981;
+  --ls-color-primary-hover: #059669;
+  --ls-color-primary-active: #047857;
+  --ls-color-primary-subtle: #ecfdf5;
+
+  --ls-color-ink: #0f172a;
+  --ls-color-ink-hover: #1e293b;
+  --ls-color-action: #4f46e5;
+  --ls-color-action-hover: #4338ca;
+  --ls-color-focus: rgba(79, 70, 229, 0.25);
   --ls-color-aubergine: #25003e;
   --ls-color-zucchini: #003e24;
 
-  --ls-color-grape: #8146f6;
-  --ls-color-grape-light: #d3c5fa;
-  --ls-color-grape-75: rgba(123, 97, 255, 0.4);
-  --ls-color-orange: #ffba68;
-  --ls-color-orange-light: #fff1e0;
-  --ls-color-banana: #ffe872;
-  --ls-color-blueberry: #a3c8ff;
-  --ls-color-litschi: #ff9aa2;
+  /* Subtle Pastel & Iridescent Accents */
+  --ls-color-pastel-blue: #dbeafe;
+  --ls-color-pastel-lavender: #ede9fe;
+  --ls-color-pastel-mint: #d1fae5;
+  --ls-gradient-iridescent: linear-gradient(135deg, #e0e7ff 0%, #ede9fe 45%, #d1fae5 100%);
+  --ls-gradient-text: linear-gradient(135deg, #0f172a 0%, #334155 60%, #4f46e5 100%);
 
-  --ls-color-success: #4dd753;
-  --ls-color-warning: #ffe046;
-  --ls-color-danger: #ff515f;
-  --ls-color-info: #8146f6;
+  --ls-color-grape: #6366f1;
+  --ls-color-grape-light: #e0e7ff;
+  --ls-color-grape-75: rgba(99, 102, 241, 0.25);
+  --ls-color-orange: #f59e0b;
+  --ls-color-orange-light: #fef3c7;
+  --ls-color-banana: #fef08a;
+  --ls-color-blueberry: #93c5fd;
+  --ls-color-litschi: #fda4af;
+
+  --ls-color-success: #10b981;
+  --ls-color-warning: #f59e0b;
+  --ls-color-danger: #ef4444;
+  --ls-color-info: #4f46e5;
 
   --ls-color-white: #ffffff;
   --ls-color-black: #000000;
-  --ls-color-g-100: #f9f9fb;
-  --ls-color-g-200: #eeeff7;
-  --ls-color-g-300: #dddee8;
-  --ls-color-g-400: #d3d5da;
-  --ls-color-g-600: #9094a7;
-  --ls-color-g-700: #6e748c;
-  --ls-color-g-750: #515567;
-  --ls-color-g-800: #333641;
-  --ls-color-g-900: #1e1e1e;
+  --ls-color-canvas: #fafafc;
+  --ls-color-g-100: #f8fafc;
+  --ls-color-g-200: #f1f5f9;
+  --ls-color-g-300: #e2e8f0;
+  --ls-color-g-400: #cbd5e1;
+  --ls-color-g-600: #64748b;
+  --ls-color-g-700: #475569;
+  --ls-color-g-750: #334155;
+  --ls-color-g-800: #1e293b;
+  --ls-color-g-900: #0f172a;
 
   --ls-color-text-primary: var(--ls-color-g-900);
   --ls-color-text-secondary: var(--ls-color-g-600);
   --ls-color-text-muted: var(--ls-color-g-700);
   --ls-color-text-inverse: var(--ls-color-white);
-  --ls-color-link: #2d7a53;
-  --ls-color-link-hover: #1b4b33;
+  --ls-color-link: #059669;
+  --ls-color-link-hover: #047857;
 
   /* ==========================================================================
-     Typography
+     Typography (Inter Display + IBM Plex Mono)
      ========================================================================== */
-  --ls-font-sans: "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --ls-font-mono: "IBM Plex Mono", monospace;
+  --ls-font-sans: "Inter", "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --ls-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   --ls-font-size-xs: 0.75rem;
   --ls-font-size-sm: 0.875rem;
@@ -59,7 +69,7 @@
   --ls-font-size-lg: 1.25rem;
   --ls-font-size-xl: 1.5rem;
   --ls-font-size-2xl: 2rem;
-  --ls-font-size-3xl: 3.3rem;
+  --ls-font-size-3xl: 3.5rem;
 
   --ls-font-weight-light: 300;
   --ls-font-weight-normal: 400;
@@ -67,9 +77,9 @@
   --ls-font-weight-semibold: 600;
   --ls-font-weight-bold: 700;
 
-  --ls-line-height-tight: 1.25;
-  --ls-line-height-normal: 1.5;
-  --ls-line-height-relaxed: 1.75;
+  --ls-line-height-tight: 1.15;
+  --ls-line-height-normal: 1.55;
+  --ls-line-height-relaxed: 1.7;
 
   /* ==========================================================================
      Spacing & Layout
@@ -86,42 +96,43 @@
   --ls-space-16: 4rem;
 
   --ls-container-max: 1200px;
-  --ls-container-padding: 1.25rem;
+  --ls-container-padding: 1.5rem;
 
   /* ==========================================================================
      Borders & Radii
      ========================================================================== */
-  --ls-radius-xs: 2px;
-  --ls-radius-sm: 4px;
-  --ls-radius-md: 6px;
-  --ls-radius-lg: 8px;
-  --ls-radius-xl: 12px;
+  --ls-radius-xs: 4px;
+  --ls-radius-sm: 8px;
+  --ls-radius-md: 10px;
+  --ls-radius-lg: 14px;
+  --ls-radius-xl: 20px;
   --ls-radius-full: 9999px;
 
   --ls-border-width: 1px;
-  --ls-border-color: var(--ls-color-g-400);
-  --ls-border-color-focus: var(--ls-color-g-900);
-  --ls-border-color-input: var(--ls-color-g-900);
+  --ls-border-color: rgba(15, 23, 42, 0.08);
+  --ls-border-color-focus: var(--ls-color-action);
+  --ls-border-color-input: var(--ls-color-g-300);
 
   /* ==========================================================================
-     Shadows
+     Shadows (Subtle, Diffused Enterprise Elevation)
      ========================================================================== */
-  --ls-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --ls-shadow-overview: 0px 2px 6px rgba(0, 0, 0, 0.15);
-  --ls-shadow-offset: 8px 8px var(--ls-color-g-200);
-  --ls-shadow-offset-hover: 8px 8px var(--ls-color-grape-light);
-  --ls-shadow-offset-sm: 4px 4px var(--ls-color-g-200);
-  --ls-shadow-btn-focus: 4px 4px 0px rgba(123, 97, 255, 0.4);
-  --ls-shadow-btn-hover: 0px 0px 0px 3px rgba(123, 97, 255, 0.4);
+  --ls-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ls-shadow-overview: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
+  --ls-shadow-card-hover: 0 12px 32px -4px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(79, 70, 229, 0.06);
+  --ls-shadow-offset: var(--ls-shadow-overview);
+  --ls-shadow-offset-hover: var(--ls-shadow-card-hover);
+  --ls-shadow-offset-sm: var(--ls-shadow-sm);
+  --ls-shadow-btn-focus: 0 0 0 3px rgba(79, 70, 229, 0.22);
+  --ls-shadow-btn-hover: 0 4px 14px rgba(15, 23, 42, 0.14);
 
   /* ==========================================================================
-     Dimensions
+     Dimensions & Motion
      ========================================================================== */
-  --ls-navbar-height: 64px;
+  --ls-navbar-height: 68px;
   --ls-sidebar-width: 250px;
   --ls-btn-height: 40px;
   --ls-input-height: 42px;
 
-  --ls-transition-fast: 150ms ease-in-out;
-  --ls-transition-base: 250ms ease-in-out;
+  --ls-transition-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ls-transition-base: 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }

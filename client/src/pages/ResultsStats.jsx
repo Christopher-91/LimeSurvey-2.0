@@ -283,17 +283,17 @@ export const ResultsStats = () => {
   const isZk = Boolean(stats.zeroKnowledgeEnabled);
 
   return (
-    <div className="ls-container">
+    <div className="ls-container ls-animate-in">
       {/* Header with Export buttons and ZK Pill Badge */}
       <div className="ls-page-header">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <Link to="/admin/surveys" style={{ fontSize: '14px' }}>
+            <Link to="/admin/surveys" style={{ fontSize: '13px', color: '#475569', fontWeight: 500 }}>
               ← Back to Surveys
             </Link>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h1 className="ls-page-title" style={{ margin: 0 }}>
+            <h1 className="ls-page-title" style={{ margin: 0, letterSpacing: '-0.03em' }}>
               Results: {stats.title}
             </h1>
             {isZk && (

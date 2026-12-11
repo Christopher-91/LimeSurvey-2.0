@@ -24,7 +24,12 @@ body {
   font-size: 16px;
   line-height: var(--ls-line-height-normal);
   color: var(--ls-color-text-primary);
-  background-color: var(--ls-color-g-100);
+  background-color: var(--ls-color-canvas);
+  background-image:
+    radial-gradient(at 10% 0%, rgba(219, 234, 254, 0.45) 0px, transparent 50%),
+    radial-gradient(at 90% 10%, rgba(237, 233, 254, 0.4) 0px, transparent 48%),
+    radial-gradient(at 50% 100%, rgba(209, 250, 229, 0.25) 0px, transparent 55%);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -83,20 +88,23 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--ls-color-g-900);
   font-weight: var(--ls-font-weight-semibold);
   line-height: var(--ls-line-height-tight);
+  letter-spacing: -0.025em;
 }
 
 /* ==========================================================================
-   Navigation Bar (LimeSurvey Sea_Green Header)
+   Navigation Bar (Minimalist Translucent SaaS Header)
    ========================================================================== */
 .ls-navbar {
-  background-color: var(--ls-color-g-800);
-  color: var(--ls-color-white);
+  background-color: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--ls-color-g-900);
   height: var(--ls-navbar-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--ls-space-6);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -108,45 +116,53 @@ h1, h2, h3, h4, h5, h6 {
 .ls-navbar-brand {
   display: flex;
   align-items: center;
-  gap: var(--ls-space-3);
-  color: var(--ls-color-white);
-  font-size: var(--ls-font-size-lg);
+  gap: 10px;
+  color: var(--ls-color-g-900);
+  font-size: 17px;
   font-weight: var(--ls-font-weight-bold);
+  letter-spacing: -0.03em;
   text-decoration: none;
 }
 
 .ls-navbar-brand:hover {
+  color: var(--ls-color-g-900);
   text-decoration: none;
 }
 
 .ls-navbar-brand img {
-  height: 32px;
+  height: 28px;
   width: auto;
 }
 
 .ls-navbar-actions {
   display: flex;
   align-items: center;
-  gap: var(--ls-space-4);
+  gap: 6px;
 }
 
 .ls-navbar-link {
-  color: var(--ls-color-g-300);
+  color: var(--ls-color-g-600);
   font-size: var(--ls-font-size-sm);
   font-weight: var(--ls-font-weight-medium);
   display: flex;
   align-items: center;
-  gap: var(--ls-space-2);
+  gap: 6px;
   text-decoration: none;
-  padding: 6px 12px;
-  border-radius: var(--ls-radius-sm);
+  padding: 7px 13px;
+  border-radius: var(--ls-radius-full);
   transition: all var(--ls-transition-fast);
 }
 
-.ls-navbar-link:hover,
+.ls-navbar-link:hover {
+  color: var(--ls-color-g-900);
+  background-color: rgba(15, 23, 42, 0.04);
+  text-decoration: none;
+}
+
 .ls-navbar-link.active {
-  color: var(--ls-color-white);
-  background-color: rgba(255, 255, 255, 0.1);
+  color: var(--ls-color-g-900);
+  background-color: rgba(15, 23, 42, 0.07);
+  font-weight: var(--ls-font-weight-semibold);
   text-decoration: none;
 }
 
@@ -180,19 +196,24 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* ==========================================================================
-   Cards & Panels (LimeSurvey Sea_Green Card Style)
+   Cards & Panels (Minimalist Enterprise Surface)
    ========================================================================== */
 .ls-card {
-  background-color: var(--ls-color-white);
-  border: var(--ls-border-width) solid var(--ls-color-g-400);
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.08);
   border-radius: var(--ls-radius-lg);
   padding: var(--ls-space-6);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  transition: box-shadow var(--ls-transition-fast), border-color var(--ls-transition-fast);
+  box-shadow: var(--ls-shadow-overview);
+  transition: box-shadow var(--ls-transition-base), border-color var(--ls-transition-base), transform var(--ls-transition-base);
 }
 
 .ls-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--ls-shadow-card-hover);
+  border-color: rgba(15, 23, 42, 0.13);
+}
+
+.ls-card-interactive:hover {
+  transform: translateY(-3px);
 }
 
 .ls-card-header {
@@ -222,6 +243,7 @@ h1, h2, h3, h4, h5, h6 {
   font-family: var(--ls-font-sans);
   font-size: var(--ls-font-size-sm);
   font-weight: var(--ls-font-weight-medium);
+  letter-spacing: -0.01em;
   border-radius: var(--ls-radius-sm);
   border: 1px solid transparent;
   cursor: pointer;
@@ -232,6 +254,11 @@ h1, h2, h3, h4, h5, h6 {
 
 .ls-btn:hover {
   text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.ls-btn:active {
+  transform: translateY(0);
 }
 
 .ls-btn:focus-visible {
@@ -240,11 +267,23 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .ls-btn-primary {
+  background-color: var(--ls-color-ink);
+  color: var(--ls-color-white);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+.ls-btn-primary:hover {
+  background-color: var(--ls-color-ink-hover);
+  color: var(--ls-color-white);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+}
+
+.ls-btn-emerald {
   background-color: var(--ls-color-primary);
   color: var(--ls-color-white);
 }
 
-.ls-btn-primary:hover {
+.ls-btn-emerald:hover {
   background-color: var(--ls-color-primary-hover);
   color: var(--ls-color-white);
 }
@@ -260,13 +299,15 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .ls-btn-outline {
-  background-color: transparent;
-  border-color: var(--ls-color-g-400);
+  background-color: rgba(255, 255, 255, 0.8);
+  border-color: rgba(15, 23, 42, 0.14);
   color: var(--ls-color-g-900);
 }
 
 .ls-btn-outline:hover {
-  background-color: var(--ls-color-g-200);
+  background-color: var(--ls-color-white);
+  border-color: rgba(15, 23, 42, 0.25);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
 }
 
 .ls-btn-danger {
@@ -320,10 +361,16 @@ h1, h2, h3, h4, h5, h6 {
   font-size: var(--ls-font-size-base);
   color: var(--ls-color-g-900);
   background-color: var(--ls-color-white);
-  border: 1px solid var(--ls-color-g-900);
+  border: 1px solid var(--ls-border-color-input);
   border-radius: var(--ls-radius-sm);
-  padding: 10px 12px;
-  transition: all var(--ls-transition-fast);
+  padding: 10px 14px;
+  transition: border-color var(--ls-transition-fast), box-shadow var(--ls-transition-fast), background-color var(--ls-transition-fast);
+}
+
+.ls-input:hover,
+.ls-select:hover,
+.ls-textarea:hover {
+  border-color: var(--ls-color-g-400);
 }
 
 .ls-select {
@@ -421,8 +468,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .ls-toggle-btn.active {
-  color: var(--ls-color-primary);
-  font-weight: var(--ls-font-weight-bold);
+  color: var(--ls-color-g-900);
+  font-weight: var(--ls-font-weight-semibold);
 }
 
 .ls-toggle-btn:focus-visible {
@@ -467,9 +514,10 @@ h1, h2, h3, h4, h5, h6 {
   overflow-y: visible;
   overscroll-behavior-x: contain;
   overscroll-behavior-y: auto;
-  border-radius: var(--ls-radius-md);
-  border: 1px solid var(--ls-color-g-400);
+  border-radius: var(--ls-radius-lg);
+  border: 1px solid rgba(15, 23, 42, 0.08);
   background: var(--ls-color-white);
+  box-shadow: var(--ls-shadow-sm);
 }
 
 .ls-table {
@@ -479,12 +527,14 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .ls-table th {
-  background-color: var(--ls-color-g-200);
-  color: var(--ls-color-g-900);
-  font-size: var(--ls-font-size-sm);
+  background-color: var(--ls-color-g-100);
+  color: var(--ls-color-g-600);
+  font-size: 12px;
   font-weight: var(--ls-font-weight-semibold);
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--ls-color-g-400);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--ls-color-g-300);
   white-space: nowrap;
 }
 
@@ -664,5 +714,152 @@ h1, h2, h3, h4, h5, h6 {
 @keyframes ls-modal-pop {
   from { opacity: 0; transform: scale(0.96) translateY(-8px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ==========================================================================
+   Adaption Labs-Inspired Iridescent Surfaces, Hero & Micro-Interactions
+   ========================================================================== */
+@keyframes ls-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ls-aurora-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(24px, -16px, 0) scale(1.05) rotate(4deg);
+  }
+  66% {
+    transform: translate3d(-18px, 14px, 0) scale(0.97) rotate(-3deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+.ls-animate-in {
+  animation: ls-page-enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ls-hero-section {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--ls-radius-xl);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.85) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  padding: clamp(2.5rem, 6vw, 4.75rem) clamp(1.5rem, 4vw, 3.5rem);
+  margin-bottom: var(--ls-space-10);
+  box-shadow: 0 20px 50px -15px rgba(15, 23, 42, 0.06);
+}
+
+.ls-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: var(--ls-radius-full);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ls-color-g-700);
+  letter-spacing: 0.02em;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.ls-hero-title {
+  font-size: clamp(2.35rem, 5.2vw, 4rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.06;
+  color: var(--ls-color-g-900);
+  margin-bottom: 18px;
+}
+
+.ls-hero-subtitle {
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  font-weight: 400;
+  color: var(--ls-color-g-600);
+  line-height: 1.55;
+  max-width: 600px;
+  letter-spacing: -0.01em;
+}
+
+.ls-iridescent-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(55px);
+  pointer-events: none;
+  will-change: transform;
+  animation: ls-aurora-drift 22s ease-in-out infinite;
+}
+
+.ls-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--ls-radius-full);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ls-color-g-700);
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  cursor: pointer;
+  transition: all var(--ls-transition-fast);
+}
+
+.ls-filter-pill:hover {
+  background: var(--ls-color-white);
+  color: var(--ls-color-g-900);
+  border-color: rgba(15, 23, 42, 0.2);
+}
+
+.ls-filter-pill.active {
+  background: var(--ls-color-g-900);
+  color: var(--ls-color-white);
+  border-color: var(--ls-color-g-900);
+}
+
+.ls-mono-chip {
+  font-family: var(--ls-font-mono);
+  font-size: 12px;
+  background: rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--ls-color-g-800);
+}
+
+/* ==========================================================================
+   Accessibility: Reduced Motion Support
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ls-iridescent-orb {
+    animation: none !important;
+  }
+
+  .ls-card-interactive:hover,
+  .ls-btn:hover {
+    transform: none !important;
+  }
 }
 

@@ -81,13 +81,13 @@ export const SurveyList = () => {
   );
 
   return (
-    <div className="ls-container">
+    <div className="ls-container ls-animate-in">
       <div className="ls-page-header">
         <div>
-          <h1 className="ls-page-title">Surveys Management</h1>
+          <h1 className="ls-page-title" style={{ letterSpacing: '-0.03em' }}>Surveys Management</h1>
           <p className="ls-page-subtitle">Create, configure, publish, and analyze all survey questionnaires.</p>
         </div>
-        <Link to="/admin/surveys/new" className="ls-btn ls-btn-primary">
+        <Link to="/admin/surveys/new" className="ls-btn ls-btn-primary" style={{ borderRadius: '9999px' }}>
           <i className="ri-add-line" /> Create New Survey
         </Link>
       </div>

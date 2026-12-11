@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { SegmentedToggle } from '../components/SegmentedToggle.jsx';
+import { IridescentBackdrop } from '../components/IridescentBackdrop.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import ukraineFlag from '../assets/ukraine-flag.svg';
 
@@ -145,31 +146,62 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="ls-container" style={{ maxWidth: '480px', marginTop: 'var(--ls-space-8)', paddingBottom: '16px' }}>
-      <div className="ls-card" style={{ padding: 'var(--ls-space-8) var(--ls-space-6)' }}>
-        
-        {/* Top-Center Segmented Voter / Admin Toggle */}
-        <div style={{ textAlign: 'center' }}>
-          <SegmentedToggle activeRole={role} onChange={handleRoleChange} />
-        </div>
+    <div
+      className="ls-animate-in"
+      style={{
+        position: 'relative',
+        minHeight: 'calc(100vh - var(--ls-navbar-height))',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '32px 16px 48px 16px',
+        overflow: 'hidden',
+      }}
+    >
+      <IridescentBackdrop variant="compact" />
 
-        {/* Dynamic Card Heading */}
-        <div style={{ textAlign: 'center', marginBottom: 'var(--ls-space-6)' }}>
-          <h1 style={{ fontSize: 'var(--ls-font-size-2xl)', marginBottom: '8px' }}>
-            {role === 'voter'
-              ? 'Voter & Participant Portal'
-              : adminMode === 'register'
-              ? 'Create Administrator Account'
-              : 'Administration Login'}
-          </h1>
-          <p className="ls-helper-text" style={{ fontSize: '14px' }}>
-            {role === 'voter'
-              ? 'Enter your survey access token to participate in a questionnaire.'
-              : adminMode === 'register'
-              ? 'Register a new administrator account to design, manage, and analyze surveys.'
-              : 'Access the LimeSurvey control panel to manage surveys and responses.'}
-          </p>
-        </div>
+      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '460px' }}>
+        <div
+          className="ls-card"
+          style={{
+            padding: '36px 32px',
+            borderRadius: '18px',
+            backgroundColor: 'rgba(255, 255, 255, 0.94)',
+            backdropFilter: 'blur(12px)',
+            boxShadow: '0 20px 50px -15px rgba(15, 23, 42, 0.08)',
+          }}
+        >
+          {/* Top-Center Segmented Voter / Admin Toggle */}
+          <div style={{ textAlign: 'center' }}>
+            <SegmentedToggle activeRole={role} onChange={handleRoleChange} />
+          </div>
+
+          {/* Dynamic Card Heading */}
+          <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+            <h1
+              style={{
+                fontSize: '1.65rem',
+                fontWeight: 700,
+                letterSpacing: '-0.03em',
+                color: '#0f172a',
+                marginBottom: '8px',
+              }}
+            >
+              {role === 'voter'
+                ? 'Access Code Portal'
+                : adminMode === 'register'
+                ? 'Create Administrator'
+                : 'Administrator Sign In'}
+            </h1>
+            <p style={{ fontSize: '14px', color: '#64748b', lineHeight: 1.5 }}>
+              {role === 'voter'
+                ? 'Enter your survey access code to begin a private, verified session.'
+                : adminMode === 'register'
+                ? 'Register an administrator account to design, deploy, and analyze surveys.'
+                : 'Sign in to manage surveys, access codes, and analytics.'}
+            </p>
+          </div>
 
         {/* General Error Banner */}
         {generalError && (
@@ -640,10 +672,10 @@ export const LoginPage = () => {
         </form>
 
         {/* Footer info link */}
-        <div style={{ textAlign: 'center', marginTop: 'var(--ls-space-6)', paddingTop: 'var(--ls-space-4)', borderTop: '1px solid var(--ls-color-g-200)' }}>
-          <p style={{ fontSize: '13px', color: 'var(--ls-color-g-600)' }}>
+        <div style={{ textAlign: 'center', marginTop: '24px', paddingTop: '18px', borderTop: '1px solid rgba(15, 23, 42, 0.06)' }}>
+          <p style={{ fontSize: '13px', color: '#64748b' }}>
             Looking for public surveys?{' '}
-            <Link to="/" style={{ fontWeight: 500 }}>
+            <Link to="/" style={{ fontWeight: 500, color: '#0f172a' }}>
               Browse Available Surveys
             </Link>
           </p>
@@ -651,38 +683,31 @@ export const LoginPage = () => {
 
       </div>
 
-      {/* Horizontal Divider */}
-      <div style={{ margin: 'var(--ls-space-6) 0 var(--ls-space-4) 0', borderTop: '1px solid #e2e8f0' }} />
-
       {/* Ukraine Solidarity Card */}
       <div
         className="ls-card"
         style={{
+          marginTop: '20px',
           padding: 0,
           overflow: 'hidden',
-          backgroundColor: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: '10px',
-          boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)',
-          marginBottom: 0,
+          borderRadius: '14px',
         }}
       >
         <div
           style={{
-            height: '3.5px',
+            height: '3px',
             width: '100%',
             background: 'linear-gradient(90deg, #0057B7 0%, #0057B7 50%, #FFD700 50%, #FFD700 100%)',
           }}
         />
         <div
           style={{
-            padding: '16px 18px',
+            padding: '14px 18px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '12px',
-            background: 'linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -690,21 +715,20 @@ export const LoginPage = () => {
               src={ukraineFlag}
               alt="Flag of Ukraine"
               style={{
-                width: '38px',
-                height: '25px',
+                width: '36px',
+                height: '24px',
                 borderRadius: '4px',
                 objectFit: 'cover',
-                boxShadow: '0 2px 6px rgba(0, 87, 183, 0.22)',
-                border: '1px solid rgba(0, 0, 0, 0.08)',
+                border: '1px solid rgba(15, 23, 42, 0.08)',
                 flexShrink: 0,
               }}
             />
             <div>
               <div style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a' }}>
-                LimeSurvey supports Ukraine's right to defend itself
+                LimeSurvey supports Ukraine&apos;s right to defend itself
               </div>
               <div style={{ fontSize: '11.5px', color: '#64748b' }}>
-                Official fundraising platform: u24.gov.ua
+                u24.gov.ua
               </div>
             </div>
           </div>
@@ -713,27 +737,14 @@ export const LoginPage = () => {
             href="https://u24.gov.ua/"
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              textDecoration: 'none',
-              fontSize: '12.5px',
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-              padding: '8px 14px',
-              borderRadius: '6px',
-              backgroundColor: '#0f172a',
-              color: '#ffffff',
-              transition: 'all 0.15s ease',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1e293b')}
-            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#0f172a')}
+            className="ls-btn ls-btn-outline ls-btn-sm"
+            style={{ borderRadius: '9999px' }}
           >
-            <span>Donate to United24</span>
-            <i className="ri-arrow-right-up-line" style={{ fontSize: '12px' }} />
+            <span>Donate</span>
+            <i className="ri-arrow-right-up-line" />
           </a>
         </div>
+      </div>
       </div>
     </div>
   );

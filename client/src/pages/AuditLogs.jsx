@@ -160,16 +160,16 @@ export const AuditLogs = () => {
   };
 
   return (
-    <div className="ls-container">
+    <div className="ls-container ls-animate-in">
       {/* Header */}
       <div className="ls-page-header">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <Link to="/admin/dashboard" style={{ fontSize: '14px', textDecoration: 'none', color: 'var(--ls-color-primary)', fontWeight: 600 }}>
+            <Link to="/admin/dashboard" style={{ fontSize: '13px', textDecoration: 'none', color: '#475569', fontWeight: 500 }}>
               ← Back to Dashboard
             </Link>
           </div>
-          <h1 className="ls-page-title" style={{ margin: 0 }}>
+          <h1 className="ls-page-title" style={{ margin: 0, letterSpacing: '-0.03em' }}>
             Administrator Audit Logs
           </h1>
           <p className="ls-page-subtitle">
@@ -183,7 +183,7 @@ export const AuditLogs = () => {
             onClick={() => fetchLogs(page)}
             className="ls-btn ls-btn-outline"
             disabled={isRefreshing}
-            style={{ gap: '6px' }}
+            style={{ gap: '6px', borderRadius: '9999px' }}
           >
             <i className={isRefreshing ? 'ri-loader-4-line ri-spin' : 'ri-refresh-line'} />
             {isRefreshing ? 'Refreshing...' : 'Refresh'}
@@ -192,7 +192,7 @@ export const AuditLogs = () => {
             type="button"
             onClick={handleExportCsv}
             className="ls-btn ls-btn-outline"
-            style={{ gap: '6px' }}
+            style={{ gap: '6px', borderRadius: '9999px' }}
           >
             <i className="ri-download-2-line" /> Export CSV
           </button>

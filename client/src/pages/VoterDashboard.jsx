@@ -7,17 +7,18 @@ export const VoterDashboard = () => {
   const isZk = Boolean(user?.zeroKnowledgeEnabled ?? user?.survey?.zeroKnowledgeEnabled);
 
   return (
-    <div className="ls-container" style={{ maxWidth: '680px' }}>
-      <div className="ls-page-header">
+    <div className="ls-container ls-animate-in" style={{ maxWidth: '680px' }}>
+      <div className="ls-page-header" style={{ marginBottom: '24px' }}>
         <div>
-          <h1 className="ls-page-title">Voter Portal</h1>
-          <p className="ls-page-subtitle">
-            Authenticated via Access Code: <code>{user?.token}</code>
+          <h1 className="ls-page-title" style={{ letterSpacing: '-0.03em' }}>Voter Portal</h1>
+          <p className="ls-page-subtitle" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span>Authenticated via Access Code</span>
+            <code className="ls-mono-chip">{user?.token}</code>
           </p>
         </div>
       </div>
 
-      <div className="ls-card" style={{ marginBottom: 'var(--ls-space-6)' }}>
+      <div className="ls-card" style={{ marginBottom: 'var(--ls-space-6)', borderRadius: '16px', padding: '28px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: 'var(--ls-space-4)' }}>
           <div
             style={{

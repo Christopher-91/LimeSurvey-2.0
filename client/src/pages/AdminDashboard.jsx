@@ -33,11 +33,11 @@ export const AdminDashboard = () => {
   ).length;
 
   return (
-    <div className="ls-container">
+    <div className="ls-container ls-animate-in">
       {/* Welcome & Page Header */}
       <div className="ls-page-header">
         <div>
-          <h1 className="ls-page-title">Administration Dashboard</h1>
+          <h1 className="ls-page-title" style={{ letterSpacing: '-0.03em' }}>Administration Dashboard</h1>
           <p className="ls-page-subtitle">
             Logged in as <strong>{user?.fullName || user?.username}</strong>
           </p>
@@ -47,14 +47,14 @@ export const AdminDashboard = () => {
             to="/admin/audit-logs"
             className="ls-btn ls-btn-outline"
             title="Administrator Login and Logout Audit Logs"
-            style={{ gap: '6px' }}
+            style={{ gap: '6px', borderRadius: '9999px' }}
           >
             <i className="ri-history-line" /> Audit Logs
           </Link>
-          <Link to="/admin/surveys" className="ls-btn ls-btn-outline">
+          <Link to="/admin/surveys" className="ls-btn ls-btn-outline" style={{ borderRadius: '9999px' }}>
             <i className="ri-file-list-3-line" /> All Surveys
           </Link>
-          <Link to="/admin/surveys/new" className="ls-btn ls-btn-primary">
+          <Link to="/admin/surveys/new" className="ls-btn ls-btn-primary" style={{ borderRadius: '9999px' }}>
             <i className="ri-add-line" /> Create New Survey
           </Link>
         </div>

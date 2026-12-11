@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
+import { IridescentBackdrop } from '../components/IridescentBackdrop.jsx';
 import ukraineFlag from '../assets/ukraine-flag.svg';
 
 export const LandingPage = () => {
   const [surveys, setSurveys] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [privacyFilter, setPrivacyFilter] = useState('all'); // 'all' | 'zkp' | 'standard'
 
   useEffect(() => {
     const fetchSurveys = async () => {
@@ -24,219 +26,350 @@ export const LandingPage = () => {
     fetchSurveys();
   }, []);
 
-  const filteredSurveys = surveys.filter((s) =>
-    s.title.toLowerCase().includes(search.toLowerCase()) ||
-    (s.description && s.description.toLowerCase().includes(search.toLowerCase()))
-  );
+  const zkpCount = surveys.filter((s) => s.zeroKnowledgeEnabled || s.zero_knowledge_enabled).length;
+
+  const filteredSurveys = surveys.filter((s) => {
+    const matchesSearch =
+      s.title.toLowerCase().includes(search.toLowerCase()) ||
+      (s.description && s.description.toLowerCase().includes(search.toLowerCase()));
+    if (!matchesSearch) return false;
+
+    const isZk = Boolean(s.zeroKnowledgeEnabled || s.zero_knowledge_enabled);
+    if (privacyFilter === 'zkp') return isZk;
+    if (privacyFilter === 'standard') return !isZk;
+    return true;
+  });
 
   return (
-    <div className="ls-container" style={{ paddingBottom: '16px' }}>
-      {/* LimeSurvey Public Header & Presentation Jumbotron */}
-      <div
-        className="ls-card"
-        style={{
-          textAlign: 'center',
-          padding: 'var(--ls-space-10) var(--ls-space-6)',
-          marginBottom: 'var(--ls-space-8)',
-          backgroundColor: '#fff',
-          boxShadow: 'var(--ls-shadow-offset)',
-        }}
-      >
-        <img
-          src="https://www.limesurvey.org/images/limesurvey/svg/logo_limesurvey_head.svg"
-          alt="LimeSurvey Logo"
-          style={{ height: '70px', marginBottom: 'var(--ls-space-4)' }}
-        />
-        <h1 style={{ fontSize: 'var(--ls-font-size-2xl)', fontWeight: 700, marginBottom: '8px' }}>
-          LimeSurvey Public Portal
-        </h1>
-        <p style={{ color: 'var(--ls-color-g-600)', maxWidth: '600px', margin: '0 auto var(--ls-space-6) auto' }}>
-          Welcome to the open survey portal. You can browse active questionnaires below or enter your private access token to participate.
-        </p>
+    <div className="ls-container ls-animate-in" style={{ paddingBottom: '48px' }}>
+      {/* Hero Section */}
+      <section className="ls-hero-section" aria-labelledby="hero-heading">
+        <IridescentBackdrop variant="hero" />
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <Link to="/login?role=voter" className="ls-btn ls-btn-primary">
-            <i className="ri-key-2-line" /> Enter Access Code
-          </Link>
-          <Link to="/login?role=admin" className="ls-btn ls-btn-outline">
-            <i className="ri-shield-user-line" /> Administrator Sign In
-          </Link>
-        </div>
-      </div>
-
-      {/* Survey Search & Filter */}
-      <div className="ls-page-header">
-        <div>
-          <h2 className="ls-page-title" style={{ fontSize: 'var(--ls-font-size-xl)' }}>
-            Available Surveys ({surveys.length})
-          </h2>
-          <p className="ls-page-subtitle">Select a survey below to begin answering questions.</p>
-        </div>
-
-        <div style={{ position: 'relative', width: '280px' }}>
-          <input
-            type="text"
-            className="ls-input"
-            placeholder="Search surveys..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ paddingLeft: '36px' }}
-          />
-          <i
-            className="ri-search-line"
-            style={{
-              position: 'absolute',
-              left: '12px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--ls-color-g-600)',
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Loading Skeleton */}
-      {isLoading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="ls-card" style={{ height: '180px' }}>
-              <div className="ls-skeleton" style={{ width: '60%', marginBottom: '16px' }} />
-              <div className="ls-skeleton" style={{ width: '90%', marginBottom: '12px' }} />
-              <div className="ls-skeleton" style={{ width: '40%' }} />
-            </div>
-          ))}
-        </div>
-      ) : filteredSurveys.length === 0 ? (
-        <div className="ls-card ls-empty-state">
-          <i className="ri-inbox-line ls-empty-icon" />
-          <h3>No Public Surveys Found</h3>
-          <p style={{ marginTop: '8px' }}>
-            {search ? 'No surveys matched your search criteria.' : 'There are currently no active public surveys available.'}
-          </p>
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px' }}>
-          {filteredSurveys.map((survey) => (
-            <div
-              key={survey.id}
-              className="ls-card"
+        <div style={{ position: 'relative', zIndex: 1, maxWidth: '720px' }}>
+          <div className="ls-hero-eyebrow">
+            <span
               style={{
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
+                width: '7px',
+                height: '7px',
+                borderRadius: '50%',
+                backgroundColor: '#10b981',
+                display: 'inline-block',
               }}
+            />
+            <span>LimeSurvey Platform • Cryptographic Privacy &amp; AI Analytics</span>
+          </div>
+
+          <h1 id="hero-heading" className="ls-hero-title">
+            Every voice matters.
+          </h1>
+
+          <p className="ls-hero-subtitle" style={{ marginBottom: '32px' }}>
+            Intelligent surveys. Private voting. Decisions built on trust.
+          </p>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <Link
+              to="/login?role=voter"
+              className="ls-btn ls-btn-primary ls-btn-lg"
+              style={{ borderRadius: '9999px', padding: '0 26px' }}
             >
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px', gap: '8px' }}>
-                  <h3 style={{ fontSize: 'var(--ls-font-size-md)', fontWeight: 600, margin: 0 }}>{survey.title}</h3>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                    {(survey.zeroKnowledgeEnabled || survey.zero_knowledge_enabled) && (
-                      <span
-                        className="ls-badge"
-                        style={{
-                          backgroundColor: '#ecfdf5',
-                          color: '#047857',
-                          border: '1px solid #10b981',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          fontWeight: 700,
-                          fontSize: '11px',
-                        }}
-                        title="Zero-Knowledge Protocol active: 100% anonymous survey"
-                      >
-                        <i className="ri-shield-keyhole-line" /> ZKP ACTIVE
-                      </span>
-                    )}
-                    <span className="ls-badge ls-badge-success">Active</span>
-                  </div>
-                </div>
-                <p style={{ color: 'var(--ls-color-g-600)', fontSize: '14px', marginBottom: '12px', lineHeight: 1.5 }}>
-                  {survey.description || 'No description provided.'}
-                </p>
-                {(survey.zeroKnowledgeEnabled || survey.zero_knowledge_enabled) && (
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      fontSize: '12px',
-                      color: '#047857',
-                      backgroundColor: '#f0fdf4',
-                      padding: '4px 10px',
-                      borderRadius: '4px',
-                      border: '1px solid #bbf7d0',
-                      marginBottom: '14px',
-                      fontWeight: 500,
-                    }}
-                  >
-                    <i className="ri-shield-check-line" />
-                    <span>Zero-Knowledge Protected • 100% Anonymous</span>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '16px',
-                    fontSize: '13px',
-                    color: 'var(--ls-color-g-600)',
-                    marginBottom: '16px',
-                    paddingTop: '12px',
-                    borderTop: '1px solid var(--ls-color-g-200)',
-                  }}
-                >
-                  <span>
-                    <i className="ri-questionnaire-line" /> {survey._count?.questions || 0} Questions
-                  </span>
-                  <span>
-                    <i className="ri-chat-check-line" /> {survey._count?.responses || 0} Submissions
-                  </span>
-                </div>
-
-                <Link
-                  to={`/surveys/${survey.id}/take`}
-                  className="ls-btn ls-btn-primary"
-                  style={{ width: '100%' }}
-                >
-                  <i className="ri-pencil-line" /> Take Survey
-                </Link>
-              </div>
-            </div>
-          ))}
+              <i className="ri-key-2-line" />
+              <span>Enter Access Code</span>
+            </Link>
+            <Link
+              to="/login?role=admin"
+              className="ls-btn ls-btn-outline ls-btn-lg"
+              style={{ borderRadius: '9999px', padding: '0 24px', backgroundColor: 'rgba(255,255,255,0.85)' }}
+            >
+              <i className="ri-shield-user-line" />
+              <span>Administrator Sign In</span>
+            </Link>
+          </div>
         </div>
-      )}
+      </section>
 
-      {/* Horizontal Divider Separating Public Surveys from Solidarity Banner */}
-      <div
-        style={{
-          width: '100%',
-          margin: 'var(--ls-space-10) 0 var(--ls-space-6) 0',
-          borderTop: '1px solid #e2e8f0',
-        }}
-      />
-
-      {/* Ukraine Solidarity Banner - Slim Height & Full Horizontal Width */}
-      <div
-        className="ls-card"
-        style={{
-          width: '100%',
-          padding: 0,
-          overflow: 'hidden',
-          backgroundColor: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: '10px',
-          boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
-          marginBottom: 0,
-        }}
-      >
-        {/* Dual-Color Ukrainian National Stripe (Azure Blue + Golden Yellow) */}
+      {/* Survey Search & Filter Toolbar */}
+      <section aria-labelledby="available-surveys-heading">
         <div
           style={{
-            height: '3.5px',
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '20px',
+            marginBottom: '24px',
+          }}
+        >
+          <div>
+            <h2
+              id="available-surveys-heading"
+              style={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.03em', color: '#0f172a' }}
+            >
+              Public Surveys
+              <span
+                style={{
+                  marginLeft: '10px',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: '#64748b',
+                  fontFamily: 'var(--ls-font-mono)',
+                }}
+              >
+                ({filteredSurveys.length})
+              </span>
+            </h2>
+            <p style={{ color: '#64748b', fontSize: '14.5px', marginTop: '4px' }}>
+              Select an active questionnaire below to participate.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            {/* Privacy Filter Pills */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }} role="group" aria-label="Filter surveys by privacy mode">
+              <button
+                type="button"
+                className={`ls-filter-pill ${privacyFilter === 'all' ? 'active' : ''}`}
+                onClick={() => setPrivacyFilter('all')}
+              >
+                All ({surveys.length})
+              </button>
+              <button
+                type="button"
+                className={`ls-filter-pill ${privacyFilter === 'zkp' ? 'active' : ''}`}
+                onClick={() => setPrivacyFilter('zkp')}
+              >
+                <i className="ri-shield-keyhole-line" />
+                <span>ZKP Protected ({zkpCount})</span>
+              </button>
+              <button
+                type="button"
+                className={`ls-filter-pill ${privacyFilter === 'standard' ? 'active' : ''}`}
+                onClick={() => setPrivacyFilter('standard')}
+              >
+                Standard ({surveys.length - zkpCount})
+              </button>
+            </div>
+
+            {/* Search Input */}
+            <div style={{ position: 'relative', width: '260px' }}>
+              <input
+                type="text"
+                className="ls-input"
+                placeholder="Search surveys..."
+                aria-label="Search public surveys"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                style={{
+                  paddingLeft: '36px',
+                  paddingRight: search ? '32px' : '14px',
+                  height: '38px',
+                  borderRadius: '9999px',
+                  fontSize: '14px',
+                  borderColor: 'rgba(15, 23, 42, 0.12)',
+                }}
+              />
+              <i
+                className="ri-search-line"
+                style={{
+                  position: 'absolute',
+                  left: '13px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: '#64748b',
+                  fontSize: '15px',
+                }}
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Clear search"
+                  style={{
+                    position: 'absolute',
+                    right: '10px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: '#64748b',
+                    cursor: 'pointer',
+                    padding: '2px',
+                    display: 'flex',
+                  }}
+                >
+                  <i className="ri-close-line" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Loading Skeleton */}
+        {isLoading ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="ls-card" style={{ height: '210px' }}>
+                <div className="ls-skeleton" style={{ width: '55%', marginBottom: '14px' }} />
+                <div className="ls-skeleton" style={{ width: '90%', marginBottom: '10px' }} />
+                <div className="ls-skeleton" style={{ width: '40%' }} />
+              </div>
+            ))}
+          </div>
+        ) : filteredSurveys.length === 0 ? (
+          <div className="ls-card ls-empty-state">
+            <i className="ri-inbox-line ls-empty-icon" />
+            <h3 style={{ fontSize: '17px', fontWeight: 600, color: '#0f172a' }}>No Public Surveys Found</h3>
+            <p style={{ marginTop: '6px', fontSize: '14px', color: '#64748b' }}>
+              {search || privacyFilter !== 'all'
+                ? 'No surveys matched your current search or filter.'
+                : 'There are currently no active public surveys available.'}
+            </p>
+            {(search || privacyFilter !== 'all') && (
+              <button
+                type="button"
+                className="ls-btn ls-btn-outline ls-btn-sm"
+                style={{ marginTop: '14px', borderRadius: '9999px' }}
+                onClick={() => {
+                  setSearch('');
+                  setPrivacyFilter('all');
+                }}
+              >
+                Reset Filters
+              </button>
+            )}
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
+            {filteredSurveys.map((survey) => {
+              const isZk = Boolean(survey.zeroKnowledgeEnabled || survey.zero_knowledge_enabled);
+              return (
+                <article
+                  key={survey.id}
+                  className="ls-card ls-card-interactive"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    padding: '24px',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px' }}>
+                      {isZk ? (
+                        <span
+                          className="ls-badge"
+                          style={{
+                            backgroundColor: '#ecfdf5',
+                            color: '#047857',
+                            border: '1px solid rgba(16, 185, 129, 0.35)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontWeight: 600,
+                            fontSize: '11px',
+                            textTransform: 'none',
+                            letterSpacing: '0',
+                          }}
+                          title="Zero-Knowledge Protocol active: responses are decoupled from voter identity and IP"
+                        >
+                          <i className="ri-shield-keyhole-line" /> ZKP Protected
+                        </span>
+                      ) : (
+                        <span
+                          className="ls-badge ls-badge-secondary"
+                          style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}
+                        >
+                          Open Survey
+                        </span>
+                      )}
+
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '12px',
+                          fontWeight: 500,
+                          color: '#059669',
+                        }}
+                      >
+                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
+                        Active
+                      </span>
+                    </div>
+
+                    <h3
+                      style={{
+                        fontSize: '18px',
+                        fontWeight: 600,
+                        letterSpacing: '-0.02em',
+                        color: '#0f172a',
+                        marginBottom: '8px',
+                        lineHeight: 1.3,
+                      }}
+                    >
+                      {survey.title}
+                    </h3>
+
+                    <p style={{ color: '#64748b', fontSize: '14px', marginBottom: '20px', lineHeight: 1.55 }}>
+                      {survey.description || 'No description provided.'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: '12.5px',
+                        color: '#64748b',
+                        marginBottom: '16px',
+                        paddingTop: '14px',
+                        borderTop: '1px solid rgba(15, 23, 42, 0.06)',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <i className="ri-questionnaire-line" />
+                        <span>{survey._count?.questions || 0} Questions</span>
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <i className="ri-chat-check-line" />
+                        <span>{survey._count?.responses || 0} Responses</span>
+                      </span>
+                    </div>
+
+                    <Link
+                      to={`/surveys/${survey.id}/take`}
+                      className="ls-btn ls-btn-primary"
+                      style={{ width: '100%', borderRadius: '10px' }}
+                    >
+                      <span>Participate</span>
+                      <i className="ri-arrow-right-line" />
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Ukraine Solidarity Banner */}
+      <div
+        className="ls-card"
+        style={{
+          width: '100%',
+          marginTop: '48px',
+          padding: 0,
+          overflow: 'hidden',
+          borderRadius: '14px',
+        }}
+      >
+        <div
+          style={{
+            height: '3px',
             width: '100%',
             background: 'linear-gradient(90deg, #0057B7 0%, #0057B7 50%, #FFD700 50%, #FFD700 100%)',
           }}
@@ -244,109 +377,81 @@ export const LandingPage = () => {
 
         <div
           style={{
-            padding: '14px 24px',
+            padding: '16px 24px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '16px',
-            background: 'linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%)',
           }}
         >
-          {/* Left Content */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 500px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 480px' }}>
             <img
               src={ukraineFlag}
               alt="Flag of Ukraine"
               style={{
-                width: '44px',
-                height: '30px',
+                width: '40px',
+                height: '27px',
                 borderRadius: '4px',
                 objectFit: 'cover',
-                boxShadow: '0 2px 8px rgba(0, 87, 183, 0.2)',
-                border: '1px solid rgba(0, 0, 0, 0.08)',
+                border: '1px solid rgba(15, 23, 42, 0.08)',
                 flexShrink: 0,
               }}
             />
 
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h3
-                  style={{
-                    fontSize: '15px',
-                    fontWeight: 700,
-                    color: '#0f172a',
-                    margin: 0,
-                    letterSpacing: '-0.2px',
-                  }}
-                >
-                  LimeSurvey supports Ukraine's right to defend itself
+                <h3 style={{ fontSize: '14.5px', fontWeight: 600, color: '#0f172a', margin: 0 }}>
+                  LimeSurvey supports Ukraine&apos;s right to defend itself
                 </h3>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    color: '#059669',
-                    backgroundColor: '#ecfdf5',
-                    border: '1px solid #a7f3d0',
-                    padding: '1px 7px',
-                    borderRadius: '4px',
-                    fontWeight: 600,
-                  }}
-                >
+                <span className="ls-mono-chip" style={{ fontSize: '11px' }}>
                   u24.gov.ua
                 </span>
               </div>
-              <p
-                style={{
-                  fontSize: '13px',
-                  color: '#64748b',
-                  margin: '2px 0 0 0',
-                }}
-              >
-                Join the global effort supporting humanitarian and defense assistance directly via United24, the official platform of Ukraine.
+              <p style={{ fontSize: '13px', color: '#64748b', margin: '2px 0 0 0' }}>
+                Join the global effort supporting humanitarian and defense assistance via United24.
               </p>
             </div>
           </div>
 
-          {/* Right Action Button */}
-          <div style={{ flexShrink: 0 }}>
-            <a
-              href="https://u24.gov.ua/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                textDecoration: 'none',
-                fontWeight: 600,
-                fontSize: '13.5px',
-                padding: '9px 18px',
-                borderRadius: '7px',
-                whiteSpace: 'nowrap',
-                backgroundColor: '#0f172a',
-                color: '#ffffff',
-                border: '1px solid #0f172a',
-                boxShadow: '0 2px 8px rgba(15, 23, 42, 0.12)',
-                transition: 'all 0.15s ease',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#1e293b';
-                e.currentTarget.style.transform = 'translateY(-1px)';
-                e.currentTarget.style.boxShadow = '0 4px 12px rgba(15, 23, 42, 0.18)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = '#0f172a';
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.boxShadow = '0 2px 8px rgba(15, 23, 42, 0.12)';
-              }}
-            >
-              <span>Donate to United24</span>
-              <i className="ri-arrow-right-up-line" style={{ fontSize: '14px', opacity: 0.8 }} />
-            </a>
-          </div>
+          <a
+            href="https://u24.gov.ua/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ls-btn ls-btn-outline ls-btn-sm"
+            style={{ borderRadius: '9999px', height: '36px', padding: '0 16px' }}
+          >
+            <span>Donate to United24</span>
+            <i className="ri-arrow-right-up-line" />
+          </a>
         </div>
       </div>
+
+      {/* Minimalist LimeSurvey Footer */}
+      <footer
+        style={{
+          marginTop: '32px',
+          paddingTop: '20px',
+          borderTop: '1px solid rgba(15, 23, 42, 0.06)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '12px',
+          fontSize: '12.5px',
+          color: '#64748b',
+        }}
+      >
+        <span>LimeSurvey — Open-source survey &amp; private voting platform. Licensed under GNU GPL v2+.</span>
+        <div style={{ display: 'flex', gap: '16px' }}>
+          <Link to="/login?role=voter" style={{ color: '#475569' }}>
+            Access Code Portal
+          </Link>
+          <Link to="/login?role=admin" style={{ color: '#475569' }}>
+            Administrator Console
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 };

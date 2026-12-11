@@ -574,15 +574,14 @@ const CompletionLandingPage = ({ survey, selectedLang }) => {
   }, [redirectEnabled, secondsRemaining, completion.redirectUrl]);
 
   return (
-    <div className="ls-container" style={{ maxWidth: '640px', marginTop: 'var(--ls-space-8)' }}>
+    <div className="ls-container ls-animate-in" style={{ maxWidth: '640px', marginTop: 'var(--ls-space-8)' }}>
       <div
         className="ls-card"
         style={{
           textAlign: 'center',
           padding: 'var(--ls-space-10) var(--ls-space-6)',
-          borderTop: `6px solid ${accentColor}`,
-          borderRadius: '12px',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.06)',
+          borderTop: `4px solid ${accentColor}`,
+          borderRadius: '18px',
         }}
       >
         {showLogo && (
@@ -1056,7 +1055,7 @@ export const SurveyTaking = () => {
       : ['en'];
 
   return (
-    <div className="ls-container" style={{ maxWidth: '780px', fontFamily: theme.fontFamily || 'inherit' }}>
+    <div className="ls-container ls-animate-in" style={{ maxWidth: '780px', fontFamily: theme.fontFamily || 'inherit' }}>
       {theme.fontFamily && (
         <style>{`
           .ls-container, .ls-container input, .ls-container textarea, .ls-container select, .ls-container button, .ls-container label, .ls-container p, .ls-container span, .ls-container h1, .ls-container h2, .ls-container h3 {
