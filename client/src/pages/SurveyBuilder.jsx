@@ -14,7 +14,8 @@ import {
 import { LeafletMapPicker } from '../components/LeafletMapPicker.jsx';
 
 export const ACCENT_COLOR_PRESETS = [
-  { name: 'Sky', hex: '#0284c7', label: 'Steel Blue (Default)' },
+  { name: 'DarkPurple', hex: '#5b21b6', label: 'Dark Purple (Default)' },
+  { name: 'Sky', hex: '#0284c7', label: 'Steel Blue' },
   { name: 'Blue', hex: '#2563eb', label: 'Corporate Blue' },
   { name: 'Indigo', hex: '#4f46e5', label: 'Indigo' },
   { name: 'Emerald', hex: '#10b981', label: 'Emerald Green' },
@@ -559,7 +560,7 @@ const PreviewRankingQuestion = ({ question, value, onChange }) => {
                   fontSize: '12px',
                   fontWeight: 700,
                   flexShrink: 0,
-                  backgroundColor: rank === 1 ? '#0f172a' : rank === 2 ? '#0284c7' : rank === 3 ? '#6366f1' : '#f1f5f9',
+                  backgroundColor: rank === 1 ? '#0f172a' : rank === 2 ? '#5b21b6' : rank === 3 ? '#6366f1' : '#f1f5f9',
                   color: rank <= 3 ? '#ffffff' : '#475569',
                   border: rank === 1 ? '1px solid #1e293b' : '1px solid #cbd5e1',
                 }}
@@ -943,7 +944,7 @@ export const SurveyBuilder = () => {
   const [theme, setTheme] = useState({
     logoUrl: '',
     showLogo: true,
-    accentColor: '#0284c7',
+    accentColor: '#5b21b6',
     fontFamily: '',
     fontName: 'IBM Plex Sans',
     completion: {
@@ -2617,10 +2618,10 @@ export const SurveyBuilder = () => {
                 borderColor: '#cbd5e1',
               }}
             >
-              <i className="ri-palette-line" style={{ color: theme.accentColor || '#0284c7', fontSize: '15px' }} />
+              <i className="ri-palette-line" style={{ color: theme.accentColor || '#5b21b6', fontSize: '15px' }} />
               Theme & Branding
               {theme.logoUrl && (
-                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: theme.accentColor || '#0284c7' }} />
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: theme.accentColor || '#5b21b6' }} />
               )}
             </button>
 
@@ -2648,8 +2649,8 @@ export const SurveyBuilder = () => {
               disabled={isSaving}
               className="ls-btn ls-btn-primary ls-btn-sm"
               style={{
-                backgroundColor: '#0f172a',
-                borderColor: '#0f172a',
+                backgroundColor: '#4c1d95',
+                borderColor: '#4c1d95',
                 color: '#ffffff',
                 fontWeight: 600,
                 minWidth: '150px',
@@ -2701,9 +2702,9 @@ export const SurveyBuilder = () => {
                     padding: '5px 12px',
                     fontWeight: 700,
                     borderRadius: '6px',
-                    backgroundColor: '#f0f9ff',
-                    color: '#0369a1',
-                    border: '1px solid #bae6fd',
+                    backgroundColor: '#f5f3ff',
+                    color: '#4c1d95',
+                    border: '1px solid #ddd6fe',
                   }}
                 >
                   <i className="ri-global-line" style={{ fontSize: '14px' }} />
@@ -2783,7 +2784,7 @@ export const SurveyBuilder = () => {
               style={{
                 backgroundColor: '#ffffff',
                 border: '1px solid #e2e8f0',
-                borderTop: `5px solid ${theme.accentColor || '#0284c7'}`,
+                borderTop: `5px solid ${theme.accentColor || '#5b21b6'}`,
                 borderRadius: '8px',
                 padding: '28px 32px',
                 boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
@@ -2821,7 +2822,7 @@ export const SurveyBuilder = () => {
                   width: '100%',
                   fontSize: '24px',
                   fontWeight: 700,
-                  color: '#0284c7',
+                  color: '#5b21b6',
                     border: 'none',
                   borderBottom: '2px solid #e2e8f0',
                   padding: '6px 0',
@@ -2830,7 +2831,7 @@ export const SurveyBuilder = () => {
                   fontFamily: 'inherit',
                   transition: 'border-color 0.2s ease',
                 }}
-                onFocus={(e) => (e.target.style.borderBottomColor = '#0284c7')}
+                onFocus={(e) => (e.target.style.borderBottomColor = '#5b21b6')}
                 onBlur={(e) => (e.target.style.borderBottomColor = '#e2e8f0')}
               />
 
@@ -2857,7 +2858,7 @@ export const SurveyBuilder = () => {
                   fontFamily: 'inherit',
                   transition: 'border-color 0.2s ease',
                 }}
-                onFocus={(e) => (e.target.style.borderBottomColor = '#0284c7')}
+                onFocus={(e) => (e.target.style.borderBottomColor = '#5b21b6')}
                 onBlur={(e) => (e.target.style.borderBottomColor = '#e2e8f0')}
               />
 
@@ -2869,7 +2870,7 @@ export const SurveyBuilder = () => {
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: theme.accentColor || '#0284c7',
+                    color: theme.accentColor || '#5b21b6',
                     fontSize: '13px',
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -2891,7 +2892,7 @@ export const SurveyBuilder = () => {
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: theme.accentColor || '#0284c7',
+                    color: theme.accentColor || '#5b21b6',
                     fontSize: '13px',
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -3006,8 +3007,8 @@ export const SurveyBuilder = () => {
                     height: '36px',
                     borderRadius: '50%',
                     border: 'none',
-                    backgroundColor: '#f0f9ff',
-                    color: '#0369a1',
+                    backgroundColor: '#f5f3ff',
+                    color: '#4c1d95',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -3080,7 +3081,7 @@ export const SurveyBuilder = () => {
                         backgroundColor: '#ffffff',
                         border: '1px solid',
                         borderColor: isActive ? '#cbd5e1' : '#e2e8f0',
-                        borderLeft: isActive ? '5px solid #0284c7' : '5px solid transparent',
+                        borderLeft: isActive ? '5px solid #5b21b6' : '5px solid transparent',
                         borderRadius: '8px',
                         padding: '24px',
                         boxShadow: isActive
@@ -3169,7 +3170,7 @@ export const SurveyBuilder = () => {
                               fontFamily: theme.fontFamily || 'inherit',
                               transition: 'border-color 0.15s ease',
                             }}
-                            onFocus={(e) => (e.target.style.borderColor = '#0284c7')}
+                            onFocus={(e) => (e.target.style.borderColor = '#5b21b6')}
                             onBlur={(e) => (e.target.style.borderColor = '#cbd5e1')}
                           />
 
@@ -3255,9 +3256,9 @@ export const SurveyBuilder = () => {
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '5px',
-                                backgroundColor: '#f0f9ff',
-                    color: '#0369a1',
-                    border: '1px solid #bae6fd',
+                                backgroundColor: '#f5f3ff',
+                    color: '#4c1d95',
+                    border: '1px solid #ddd6fe',
                                 padding: '3px 8px',
                                 borderRadius: '4px',
                                 fontSize: '11px',
@@ -3486,7 +3487,7 @@ export const SurveyBuilder = () => {
                                       outline: 'none',
                                       fontFamily: 'inherit',
                                     }}
-                                    onFocus={(e) => (e.target.style.borderColor = '#0284c7')}
+                                    onFocus={(e) => (e.target.style.borderColor = '#5b21b6')}
                                     onBlur={(e) => (e.target.style.borderColor = '#e2e8f0')}
                                   />
                                   {q.settings?.displayType === 'image_select' && (
@@ -3560,7 +3561,7 @@ export const SurveyBuilder = () => {
                                 </span>
                               )}
                               {q.settings?.displayType === 'button_group' && (
-                                <span style={{ fontSize: '12px', color: '#0284c7', backgroundColor: '#f1f5f9', padding: '3px 8px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <span style={{ fontSize: '12px', color: '#5b21b6', backgroundColor: '#f1f5f9', padding: '3px 8px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                   <i className="ri-shape-line" /> Segmented Button Pills Display
                                 </span>
                               )}
@@ -3654,7 +3655,7 @@ export const SurveyBuilder = () => {
                                     outline: 'none',
                                     fontFamily: 'inherit',
                                   }}
-                                  onFocus={(e) => (e.target.style.borderColor = '#0284c7')}
+                                  onFocus={(e) => (e.target.style.borderColor = '#5b21b6')}
                                   onBlur={(e) => (e.target.style.borderColor = '#e2e8f0')}
                                 />
                                 <div style={{ display: 'inline-flex', gap: '2px' }}>
@@ -4294,7 +4295,7 @@ export const SurveyBuilder = () => {
                                       settings: { ...(q.settings || {}), showLocationInfo: e.target.checked },
                                     })
                                   }
-                                  style={{ accentColor: '#0284c7' }}
+                                  style={{ accentColor: '#5b21b6' }}
                                 />
                                 <span>Show Location Info Card &amp; Coordinates to respondent</span>
                               </label>
@@ -4308,7 +4309,7 @@ export const SurveyBuilder = () => {
                                       settings: { ...(q.settings || {}), allowUserSelect: e.target.checked },
                                     })
                                   }
-                                  style={{ accentColor: '#0284c7' }}
+                                  style={{ accentColor: '#5b21b6' }}
                                 />
                                 <span>Allow respondent to click map to select custom pin coordinates</span>
                               </label>
@@ -4322,7 +4323,7 @@ export const SurveyBuilder = () => {
                                       settings: { ...(q.settings || {}), captureGps: e.target.checked },
                                     })
                                   }
-                                  style={{ accentColor: '#0284c7' }}
+                                  style={{ accentColor: '#5b21b6' }}
                                 />
                                 <span>Enable &apos;Get My Distance&apos; / GPS button for respondents</span>
                               </label>
@@ -4638,7 +4639,7 @@ export const SurveyBuilder = () => {
                                         settings: { ...(q.settings || {}), showSum: e.target.checked },
                                       })
                                     }
-                                    style={{ accentColor: '#0284c7' }}
+                                    style={{ accentColor: '#5b21b6' }}
                                   />
                                   <span>Show Grand Total</span>
                                 </label>
@@ -5023,7 +5024,7 @@ export const SurveyBuilder = () => {
                             style={{
                               width: '16px',
                               height: '16px',
-                              accentColor: '#0284c7',
+                              accentColor: '#5b21b6',
                               cursor: 'pointer',
                             }}
                           />
@@ -5061,7 +5062,7 @@ export const SurveyBuilder = () => {
                   transition: 'all 0.2s ease',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = '#0284c7';
+                  e.currentTarget.style.borderColor = '#5b21b6';
                   e.currentTarget.style.backgroundColor = '#f1f5f9';
                 }}
                 onMouseLeave={(e) => {
@@ -5097,7 +5098,7 @@ export const SurveyBuilder = () => {
                   style={{
                     width: '20px',
                     height: '20px',
-                    accentColor: '#0284c7',
+                    accentColor: '#5b21b6',
                     cursor: 'pointer',
                     flexShrink: 0,
                   }}
@@ -5162,7 +5163,7 @@ export const SurveyBuilder = () => {
                   style={{
                     width: '20px',
                     height: '20px',
-                    accentColor: '#0284c7',
+                    accentColor: '#5b21b6',
                     cursor: 'pointer',
                     flexShrink: 0,
                   }}
@@ -5294,7 +5295,7 @@ export const SurveyBuilder = () => {
                       type="checkbox"
                       checked={isUniversalCode}
                       onChange={(e) => setIsUniversalCode(e.target.checked)}
-                      style={{ width: '16px', height: '16px', accentColor: '#0284c7' }}
+                      style={{ width: '16px', height: '16px', accentColor: '#5b21b6' }}
                     />
                     Universal Code (Multi-use link)
                   </label>
@@ -5591,7 +5592,7 @@ export const SurveyBuilder = () => {
                   <div
                     className="ls-card"
                     style={{
-                      borderTop: `6px solid ${theme.accentColor || '#0284c7'}`,
+                      borderTop: `6px solid ${theme.accentColor || '#5b21b6'}`,
                       marginBottom: '20px',
                       borderRadius: '8px',
                     }}
@@ -5686,7 +5687,7 @@ export const SurveyBuilder = () => {
                                   name={`preview_${idx}`}
                                   checked={isChecked}
                                   onChange={() => handlePreviewAnswerChange(qKey, o.code)}
-                                  style={{ accentColor: '#0284c7', width: '16px', height: '16px', cursor: 'pointer' }}
+                                  style={{ accentColor: '#5b21b6', width: '16px', height: '16px', cursor: 'pointer' }}
                                 />
                                 <span style={{ color: isChecked ? '#065f46' : '#1e293b', fontWeight: isChecked ? 600 : 400 }}>
                                   {o.text}
@@ -5728,7 +5729,7 @@ export const SurveyBuilder = () => {
                                       : [...selectedArray, o.code];
                                     handlePreviewAnswerChange(qKey, updated);
                                   }}
-                                  style={{ accentColor: '#0284c7', width: '16px', height: '16px', cursor: 'pointer' }}
+                                  style={{ accentColor: '#5b21b6', width: '16px', height: '16px', cursor: 'pointer' }}
                                 />
                                 <span style={{ color: isChecked ? '#065f46' : '#1e293b', fontWeight: isChecked ? 600 : 400 }}>
                                   {o.text}
@@ -5810,7 +5811,7 @@ export const SurveyBuilder = () => {
                                             const updated = { ...matrixMap, [r]: c };
                                             handlePreviewAnswerChange(qKey, updated);
                                           }}
-                                          style={{ accentColor: '#0284c7', cursor: 'pointer', width: '16px', height: '16px' }}
+                                          style={{ accentColor: '#5b21b6', cursor: 'pointer', width: '16px', height: '16px' }}
                                         />
                                       </td>
                                     ))}
@@ -5858,8 +5859,8 @@ export const SurveyBuilder = () => {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
-                    backgroundColor: theme.accentColor || '#0284c7',
-                    borderColor: theme.accentColor || '#0284c7',
+                    backgroundColor: theme.accentColor || '#5b21b6',
+                    borderColor: theme.accentColor || '#5b21b6',
                   }}
                 >
                   <i className="ri-check-line" /> {getUiText('submit', previewLang)}
@@ -6569,7 +6570,7 @@ export const SurveyBuilder = () => {
                           name="survey-language-choice"
                           checked={isSelected}
                           readOnly
-                          style={{ accentColor: '#0284c7', width: '16px', height: '16px', cursor: 'pointer' }}
+                          style={{ accentColor: '#5b21b6', width: '16px', height: '16px', cursor: 'pointer' }}
                         />
                         <i className="ri-global-line" style={{ fontSize: '16px', color: isSelected ? '#0f172a' : '#94a3b8' }} />
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -6660,11 +6661,11 @@ export const SurveyBuilder = () => {
                     width: '32px',
                     height: '32px',
                     borderRadius: '50%',
-                    backgroundColor: `${theme.accentColor || '#0284c7'}15`,
+                    backgroundColor: `${theme.accentColor || '#5b21b6'}15`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: theme.accentColor || '#0284c7',
+                    color: theme.accentColor || '#5b21b6',
                     fontSize: '16px',
                     flexShrink: 0,
                   }}
@@ -6699,7 +6700,7 @@ export const SurveyBuilder = () => {
               <div style={{ padding: '16px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <label style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <i className="ri-image-line" style={{ color: theme.accentColor || '#0284c7' }} />
+                    <i className="ri-image-line" style={{ color: theme.accentColor || '#5b21b6' }} />
                     Organization Brand Logo
                   </label>
                   {theme.logoUrl && (
@@ -6761,7 +6762,7 @@ export const SurveyBuilder = () => {
                           type="checkbox"
                           checked={Boolean(theme.showLogo)}
                           onChange={(e) => setTheme((prev) => ({ ...prev, showLogo: e.target.checked }))}
-                          style={{ accentColor: theme.accentColor || '#0284c7' }}
+                          style={{ accentColor: theme.accentColor || '#5b21b6' }}
                         />
                         Display logo on survey header
                       </label>
@@ -6808,8 +6809,8 @@ export const SurveyBuilder = () => {
                           width: '42px',
                           height: '42px',
                           borderRadius: '50%',
-                          backgroundColor: `${theme.accentColor || '#0284c7'}15`,
-                          color: theme.accentColor || '#0284c7',
+                          backgroundColor: `${theme.accentColor || '#5b21b6'}15`,
+                          color: theme.accentColor || '#5b21b6',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -6851,7 +6852,7 @@ export const SurveyBuilder = () => {
               {/* SECTION 2: CUSTOM ACCENT COLOR */}
               <div style={{ padding: '16px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                 <label style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
-                  <i className="ri-brush-line" style={{ color: theme.accentColor || '#0284c7' }} />
+                  <i className="ri-brush-line" style={{ color: theme.accentColor || '#5b21b6' }} />
                   Custom Brand Accent Color
                 </label>
                 <p style={{ fontSize: '12.5px', color: '#64748b', margin: '0 0 12px 0' }}>
@@ -6861,7 +6862,7 @@ export const SurveyBuilder = () => {
                 {/* Preset Swatches */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
                   {ACCENT_COLOR_PRESETS.map((p) => {
-                    const isSelected = (theme.accentColor || '#0284c7').toLowerCase() === p.hex.toLowerCase();
+                    const isSelected = (theme.accentColor || '#5b21b6').toLowerCase() === p.hex.toLowerCase();
                     return (
                       <button
                         key={p.hex}
@@ -6895,7 +6896,7 @@ export const SurveyBuilder = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <input
                       type="color"
-                      value={theme.accentColor || '#0284c7'}
+                      value={theme.accentColor || '#5b21b6'}
                       onChange={(e) => setTheme((prev) => ({ ...prev, accentColor: e.target.value }))}
                       style={{
                         width: '38px',
@@ -6910,7 +6911,7 @@ export const SurveyBuilder = () => {
                     />
                     <input
                       type="text"
-                      value={theme.accentColor || '#0284c7'}
+                      value={theme.accentColor || '#5b21b6'}
                       onChange={(e) => {
                         const val = e.target.value;
                         if (/^#[0-9A-Fa-f]{0,6}$/.test(val)) {
@@ -6935,14 +6936,14 @@ export const SurveyBuilder = () => {
                       backgroundColor: '#ffffff',
                       borderRadius: '6px',
                       border: '1px solid #e2e8f0',
-                      borderLeft: `4px solid ${theme.accentColor || '#0284c7'}`,
+                      borderLeft: `4px solid ${theme.accentColor || '#5b21b6'}`,
                     }}
                   >
                     <span style={{ fontSize: '12px', color: '#64748b' }}>Live Swatch:</span>
                     <button
                       type="button"
                       style={{
-                        backgroundColor: theme.accentColor || '#0284c7',
+                        backgroundColor: theme.accentColor || '#5b21b6',
                         color: '#ffffff',
                         border: 'none',
                         borderRadius: '4px',
@@ -6957,7 +6958,7 @@ export const SurveyBuilder = () => {
                       type="radio"
                       checked={true}
                       readOnly
-                      style={{ accentColor: theme.accentColor || '#0284c7', cursor: 'default' }}
+                      style={{ accentColor: theme.accentColor || '#5b21b6', cursor: 'default' }}
                     />
                   </div>
                 </div>
@@ -6966,7 +6967,7 @@ export const SurveyBuilder = () => {
               {/* SECTION 3: CUSTOM COMPLETION LANDING PAGE & REDIRECT URLS */}
               <div style={{ padding: '16px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                 <label style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
-                  <i className="ri-external-link-line" style={{ color: theme.accentColor || '#0284c7' }} />
+                  <i className="ri-external-link-line" style={{ color: theme.accentColor || '#5b21b6' }} />
                   Custom Completion Landing Page & Redirection
                 </label>
                 <p style={{ fontSize: '12.5px', color: '#64748b', margin: '0 0 14px 0' }}>
@@ -7025,7 +7026,7 @@ export const SurveyBuilder = () => {
                           completion: { ...prev.completion, redirectEnabled: e.target.checked },
                         }))
                       }
-                      style={{ accentColor: theme.accentColor || '#0284c7', width: '16px', height: '16px' }}
+                      style={{ accentColor: theme.accentColor || '#5b21b6', width: '16px', height: '16px' }}
                     />
                     Redirect respondent to custom external URL upon submission
                   </label>
@@ -7106,8 +7107,8 @@ export const SurveyBuilder = () => {
                 onClick={() => setIsThemeModalOpen(false)}
                 style={{
                   minWidth: '100px',
-                  backgroundColor: theme.accentColor || '#0284c7',
-                  borderColor: theme.accentColor || '#0284c7',
+                  backgroundColor: theme.accentColor || '#5b21b6',
+                  borderColor: theme.accentColor || '#5b21b6',
                 }}
               >
                 Done
