@@ -2502,170 +2502,211 @@ export const SurveyBuilder = () => {
       <div className="ls-animate-in" style={{ maxWidth: '820px', margin: '0 auto', position: 'relative' }}>
         {/* Sticky Action Bar */}
         <div
+          className="ls-card"
           style={{
             position: 'sticky',
-            top: '0px',
+            top: '80px',
             zIndex: 40,
-            backgroundColor: 'rgba(250, 250, 252, 0.88)',
+            backgroundColor: 'rgba(255, 255, 255, 0.92)',
             backdropFilter: 'blur(14px)',
             WebkitBackdropFilter: 'blur(14px)',
-            padding: '12px 0 16px 0',
+            padding: '16px 22px',
             marginBottom: '20px',
+            borderRadius: '14px',
+            border: '1px solid rgba(15, 23, 42, 0.08)',
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px',
-            borderBottom: '1px solid rgba(15, 23, 42, 0.08)',
+            flexDirection: 'column',
+            gap: '14px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <Link
-              to="/admin/surveys"
-              className="ls-btn ls-btn-outline ls-btn-sm"
-              style={{ color: '#475569', borderColor: '#cbd5e1' }}
-              title="Return to Surveys Management"
-            >
-              <i className="ri-arrow-left-line" /> Surveys
-            </Link>
-            <h1
-              style={{
-                fontSize: '18px',
-                fontWeight: 700,
-                color: '#0f172a',
-                margin: 0,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              {isNew ? 'Create New Survey' : 'Edit Survey'}
-            </h1>
-            <span
-              className="ls-badge"
-              style={{
-                backgroundColor: '#e2e8f0',
-                color: '#334155',
-                fontWeight: 600,
-                fontSize: '12px',
-                padding: '3px 8px',
-              }}
-            >
-              {questions.length} {questions.length === 1 ? 'Question' : 'Questions'}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {!isNew && (
-              <div
+          {/* Top Row: Title + Primary Save/Cancel Actions */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <Link
+                to="/admin/surveys"
+                className="ls-btn ls-btn-outline ls-btn-sm"
+                style={{ color: '#475569', borderColor: '#cbd5e1', borderRadius: '9999px', padding: '0 14px', height: '34px' }}
+                title="Return to Surveys Management"
+              >
+                <i className="ri-arrow-left-line" /> Surveys
+              </Link>
+              <h1
                 style={{
+                  fontSize: '18px',
+                  fontWeight: 700,
+                  letterSpacing: '-0.02em',
+                  color: '#0f172a',
+                  margin: 0,
                   display: 'inline-flex',
-                  backgroundColor: '#e2e8f0',
-                  padding: '2px',
-                  borderRadius: '6px',
-                  marginRight: '6px',
+                  alignItems: 'center',
+                  gap: '8px',
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('builder')}
+                {isNew ? 'Create New Survey' : 'Edit Survey'}
+              </h1>
+              <span
+                className="ls-badge"
+                style={{
+                  backgroundColor: '#f1f5f9',
+                  color: '#334155',
+                  fontWeight: 600,
+                  fontSize: '11.5px',
+                  padding: '4px 10px',
+                }}
+              >
+                {questions.length} {questions.length === 1 ? 'Question' : 'Questions'}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Link
+                to="/admin/surveys"
+                className="ls-btn ls-btn-outline ls-btn-sm"
+                style={{ color: '#64748b', borderColor: '#cbd5e1', borderRadius: '9999px', padding: '0 16px', height: '36px' }}
+              >
+                Cancel
+              </Link>
+
+              <button
+                type="button"
+                onClick={handleSaveSurvey}
+                disabled={isSaving}
+                className="ls-btn ls-btn-primary ls-btn-sm"
+                style={{
+                  backgroundColor: '#4c1d95',
+                  borderColor: '#4c1d95',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                  borderRadius: '9999px',
+                  padding: '0 20px',
+                  height: '36px',
+                  minWidth: '148px',
+                }}
+              >
+                {isSaving ? (
+                  <>
+                    <i className="ri-loader-4-line ri-spin" /> Saving...
+                  </>
+                ) : (
+                  <>
+                    <i className="ri-check-line" /> {active ? 'Save & Deploy Survey' : 'Save Survey'}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Bottom Row: Tabs + Secondary Tools */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px',
+              paddingTop: '12px',
+              borderTop: '1px solid rgba(15, 23, 42, 0.06)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              {!isNew && (
+                <div
                   style={{
-                    border: 'none',
-                    padding: '5px 12px',
-                    borderRadius: '5px',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    backgroundColor: activeTab === 'builder' ? '#ffffff' : 'transparent',
-                    color: activeTab === 'builder' ? '#0f172a' : '#64748b',
-                    boxShadow: activeTab === 'builder' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                    transition: 'all 0.15s ease',
+                    display: 'inline-flex',
+                    backgroundColor: '#f1f5f9',
+                    padding: '3px',
+                    borderRadius: '9999px',
+                    gap: '4px',
                   }}
                 >
-                  <i className="ri-survey-line" /> Form Builder
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('voters')}
-                  style={{
-                    border: 'none',
-                    padding: '5px 12px',
-                    borderRadius: '5px',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    backgroundColor: activeTab === 'voters' ? '#ffffff' : 'transparent',
-                    color: activeTab === 'voters' ? '#0f172a' : '#64748b',
-                    boxShadow: activeTab === 'voters' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <i className="ri-group-line" /> Access Codes ({voters.length})
-                </button>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setIsThemeModalOpen(true)}
-              className="ls-btn ls-btn-outline ls-btn-sm"
-              title="Customize Organization Branding, Logo, Accent Color & Completion Redirection"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                color: '#334155',
-                borderColor: '#cbd5e1',
-              }}
-            >
-              <i className="ri-palette-line" style={{ color: theme.accentColor || '#5b21b6', fontSize: '15px' }} />
-              Theme & Branding
-              {theme.logoUrl && (
-                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: theme.accentColor || '#5b21b6' }} />
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('builder')}
+                    style={{
+                      border: 'none',
+                      padding: '5px 14px',
+                      borderRadius: '9999px',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      backgroundColor: activeTab === 'builder' ? '#ffffff' : 'transparent',
+                      color: activeTab === 'builder' ? '#0f172a' : '#64748b',
+                      boxShadow: activeTab === 'builder' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <i className="ri-survey-line" /> Form Builder
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('voters')}
+                    style={{
+                      border: 'none',
+                      padding: '5px 14px',
+                      borderRadius: '9999px',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      backgroundColor: activeTab === 'voters' ? '#ffffff' : 'transparent',
+                      color: activeTab === 'voters' ? '#0f172a' : '#64748b',
+                      boxShadow: activeTab === 'voters' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <i className="ri-group-line" /> Access Codes ({voters.length})
+                  </button>
+                </div>
               )}
-            </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => setIsPreviewOpen(true)}
-              className="ls-btn ls-btn-outline ls-btn-sm"
-              title="Preview Questionnaire"
-              style={{ color: '#334155', borderColor: '#cbd5e1' }}
-            >
-              <i className="ri-eye-line" /> Preview
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setIsThemeModalOpen(true)}
+                className="ls-btn ls-btn-outline ls-btn-sm"
+                title="Customize Organization Branding, Logo, Accent Color & Completion Redirection"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  color: '#334155',
+                  borderColor: '#cbd5e1',
+                  borderRadius: '9999px',
+                  padding: '0 14px',
+                  height: '34px',
+                }}
+              >
+                <i className="ri-palette-line" style={{ color: theme.accentColor || '#5b21b6', fontSize: '15px' }} />
+                Theme &amp; Branding
+                {theme.logoUrl && (
+                  <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: theme.accentColor || '#5b21b6' }} />
+                )}
+              </button>
 
-            <Link
-              to="/admin/surveys"
-              className="ls-btn ls-btn-outline ls-btn-sm"
-              style={{ color: '#64748b', borderColor: '#cbd5e1' }}
-            >
-              Cancel
-            </Link>
-
-            <button
-              type="button"
-              onClick={handleSaveSurvey}
-              disabled={isSaving}
-              className="ls-btn ls-btn-primary ls-btn-sm"
-              style={{
-                backgroundColor: '#4c1d95',
-                borderColor: '#4c1d95',
-                color: '#ffffff',
-                fontWeight: 600,
-                minWidth: '150px',
-              }}
-            >
-              {isSaving ? (
-                <>
-                  <i className="ri-loader-4-line ri-spin" /> Saving...
-                </>
-              ) : (
-                <>
-                  <i className="ri-check-line" /> {active ? 'Save & Deploy Survey' : 'Save Survey'}
-                </>
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => setIsPreviewOpen(true)}
+                className="ls-btn ls-btn-outline ls-btn-sm"
+                title="Preview Questionnaire"
+                style={{
+                  color: '#334155',
+                  borderColor: '#cbd5e1',
+                  borderRadius: '9999px',
+                  padding: '0 14px',
+                  height: '34px',
+                }}
+              >
+                <i className="ri-eye-line" /> Preview
+              </button>
+            </div>
           </div>
         </div>
 
