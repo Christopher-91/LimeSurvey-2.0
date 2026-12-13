@@ -42,7 +42,7 @@ export const LandingPage = () => {
   });
 
   return (
-    <div className="ls-container ls-animate-in" style={{ paddingBottom: '48px' }}>
+    <div className="ls-container ls-animate-in" style={{ paddingTop: '20px', paddingBottom: '48px' }}>
       {/* Hero Section */}
       <section className="ls-hero-section" aria-labelledby="hero-heading">
         <IridescentBackdrop variant="hero" />
@@ -57,7 +57,7 @@ export const LandingPage = () => {
               Every voice matters.
             </h1>
 
-            <p className="ls-hero-subtitle" style={{ marginBottom: '32px' }}>
+            <p className="ls-hero-subtitle" style={{ marginBottom: '24px' }}>
               Intelligent surveys. Private voting. Decisions built on trust.
             </p>
 

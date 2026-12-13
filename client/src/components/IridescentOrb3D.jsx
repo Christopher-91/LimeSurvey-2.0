@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
-const StaticRingFallback = () => (
+const StaticKnotFallback = () => (
   <div
     aria-hidden="true"
     style={{
@@ -12,83 +12,110 @@ const StaticRingFallback = () => (
       justifyContent: 'center',
     }}
   >
-    <div
-      style={{
-        width: '74%',
-        height: '74%',
-        borderRadius: '50%',
-        background:
-          'conic-gradient(from 140deg, rgba(96, 165, 250, 0.92), rgba(167, 139, 250, 0.9), rgba(125, 211, 252, 0.85), rgba(248, 250, 252, 0.95), rgba(96, 165, 250, 0.92))',
-        WebkitMask: 'radial-gradient(farthest-side, transparent 54%, #000 55%)',
-        mask: 'radial-gradient(farthest-side, transparent 54%, #000 55%)',
-        boxShadow: '0 20px 45px -15px rgba(79, 70, 229, 0.22)',
-        transform: 'rotate(-14deg) scaleY(0.88)',
-      }}
-    />
+    <svg viewBox="0 0 220 220" width="84%" height="84%" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="ls-knot-fallback" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#1d4ed8" />
+          <stop offset="50%" stopColor="#0f766e" />
+          <stop offset="100%" stopColor="#059669" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M110 26 C158 26, 188 64, 172 108 C156 152, 92 190, 56 160 C20 130, 38 62, 88 52 C138 42, 182 88, 166 138 C150 188, 86 186, 62 142"
+        fill="none"
+        stroke="url(#ls-knot-fallback)"
+        strokeWidth="22"
+        strokeLinecap="round"
+        opacity="0.88"
+      />
+    </svg>
   </div>
 );
 
 /**
- * Creates a soft studio environment texture for realistic glass & iridescent reflections
- * using icy blue, pearl white, soft lavender, subtle mint, and faint navy depth.
+ * Custom parametric asymmetric Möbius (2,3) knot curve with smooth intertwined loops.
  */
-function createSoftStudioEnv(renderer) {
+class AsymmetricMobiusKnotCurve extends THREE.Curve {
+  constructor(scale = 0.72) {
+    super();
+    this.scale = scale;
+  }
+
+  getPoint(t, optionalTarget = new THREE.Vector3()) {
+    const u = t * Math.PI * 2;
+    const asym = 1.0 + 0.14 * Math.sin(u + 0.55) + 0.06 * Math.cos(2 * u);
+    const r = (1.18 + 0.44 * Math.cos(3 * u)) * asym;
+
+    const x = r * Math.cos(2 * u);
+    const y = r * Math.sin(2 * u) * 0.92;
+    const z = 0.52 * Math.sin(3 * u) + 0.14 * Math.cos(u - 0.4);
+
+    return optionalTarget.set(x, y, z).multiplyScalar(this.scale);
+  }
+}
+
+/**
+ * High-contrast studio environment map with dark navy contrast panels, crisp pearl
+ * specular strips, and cobalt/teal/emerald bounce lighting for rich pearlescent depth.
+ */
+function createEnterpriseStudioEnv(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color('#dbeafe');
+  envScene.background = new THREE.Color('#0c192c');
 
   const panelGeo = new THREE.PlaneGeometry(12, 12);
 
-  // Soft pearl highlight overhead
-  const topPanel = new THREE.Mesh(
-    panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#f8fafc'), side: THREE.DoubleSide })
+  // Bright pearl specular strip overhead for sharp, non-plastic highlights
+  const topStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(14, 3.2),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffffff'), side: THREE.DoubleSide })
   );
-  topPanel.position.set(0, 7, 1);
-  topPanel.rotation.x = Math.PI / 2;
-  envScene.add(topPanel);
+  topStrip.position.set(1.5, 6.5, 2.5);
+  topStrip.lookAt(0, 0, 0);
+  envScene.add(topStrip);
 
-  // Rich sky blue left fill
+  // Rich cobalt blue left key panel
   const leftPanel = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#60a5fa'), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#2563eb'), side: THREE.DoubleSide })
   );
-  leftPanel.position.set(-7, 1, 2);
+  leftPanel.position.set(-7, 1.5, 2);
   leftPanel.rotation.y = Math.PI / 2;
   envScene.add(leftPanel);
 
-  // Soft lavender / indigo right fill
+  // Deep teal right fill panel
   const rightPanel = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#a78bfa'), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#0d9488'), side: THREE.DoubleSide })
   );
-  rightPanel.position.set(7, 0.5, 2);
+  rightPanel.position.set(7, -0.5, 2);
   rightPanel.rotation.y = -Math.PI / 2;
   envScene.add(rightPanel);
 
-  // Icy cyan-blue lower bounce
+  // Subtle emerald lower bounce
   const bottomPanel = new THREE.Mesh(
     panelGeo,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#7dd3fc'), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#059669'), side: THREE.DoubleSide })
   );
   bottomPanel.position.set(0, -7, 1);
   bottomPanel.rotation.x = -Math.PI / 2;
   envScene.add(bottomPanel);
 
-  // Faint navy accent strip for crisp glass edge contrast
-  const navyStrip = new THREE.Mesh(
-    new THREE.PlaneGeometry(10, 2.2),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#1e3a8a'), side: THREE.DoubleSide })
+  // Secondary pearl rim strip for crisp silhouette separation
+  const rimStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(10, 2.0),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#e0f2fe'), side: THREE.DoubleSide })
   );
-  navyStrip.position.set(-2, -3.5, -6);
-  navyStrip.lookAt(0, 0, 0);
-  envScene.add(navyStrip);
+  rimStrip.position.set(-3, 4.5, -5.5);
+  rimStrip.lookAt(0, 0, 0);
+  envScene.add(rimStrip);
 
-  const renderTarget = pmrem.fromScene(envScene, 0.04);
+  const renderTarget = pmrem.fromScene(envScene, 0.035);
   panelGeo.dispose();
-  navyStrip.geometry.dispose();
+  topStrip.geometry.dispose();
+  rimStrip.geometry.dispose();
   envScene.traverse((obj) => {
     if (obj.material) obj.material.dispose();
   });
@@ -98,9 +125,8 @@ function createSoftStudioEnv(renderer) {
 }
 
 /**
- * Softly twisted iridescent glass ring/torus rendered on a transparent WebGL canvas.
- * Falls back gracefully to a static CSS ring if WebGL is unavailable, and stops
- * animation when `prefers-reduced-motion: reduce` is active.
+ * Sculptural, asymmetric 3D Möbius knot with cobalt blue, deep teal, and subtle emerald
+ * pearlescent reflections. Respects `prefers-reduced-motion` and falls back to static SVG.
  */
 export const IridescentOrb3D = () => {
   const containerRef = useRef(null);
@@ -125,19 +151,19 @@ export const IridescentOrb3D = () => {
     let camera;
     let geometry;
     let material;
-    let ringMesh;
+    let knotMesh;
     let envTarget;
     let rafId = null;
     let resizeObserver = null;
 
     try {
-      const width = container.clientWidth || 380;
-      const height = container.clientHeight || 380;
+      const width = container.clientWidth || 330;
+      const height = container.clientHeight || 330;
 
       scene = new THREE.Scene();
 
       camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
-      camera.position.set(0, 0, 5.4);
+      camera.position.set(0, 0, 5.1);
 
       renderer = new THREE.WebGLRenderer({
         alpha: true,
@@ -148,7 +174,7 @@ export const IridescentOrb3D = () => {
       renderer.setSize(width, height);
       renderer.setClearColor(0x000000, 0);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.06;
+      renderer.toneMappingExposure = 1.05;
 
       renderer.domElement.style.display = 'block';
       renderer.domElement.style.width = '100%';
@@ -159,140 +185,112 @@ export const IridescentOrb3D = () => {
       container.innerHTML = '';
       container.appendChild(renderer.domElement);
 
-      envTarget = createSoftStudioEnv(renderer);
+      envTarget = createEnterpriseStudioEnv(renderer);
       scene.environment = envTarget.texture;
 
-      // Build a high-resolution torus and sculpt it into a softly twisted elliptical glass ring
-      const majorRadius = 1.15;
-      const tubeRadius = 0.36;
-      const radialSegments = 72;
-      const tubularSegments = 160;
+      // Build smooth, intertwined asymmetric Möbius knot tube
+      const tubularSegments = 240;
+      const radialSegments = 44;
+      const curve = new AsymmetricMobiusKnotCurve(0.74);
+      geometry = new THREE.TubeGeometry(curve, tubularSegments, 0.22, radialSegments, true);
 
-      geometry = new THREE.TorusGeometry(majorRadius, tubeRadius, radialSegments, tubularSegments);
+      // Apply smooth elliptical Möbius ribbon twist + rich cobalt/teal/emerald vertex gradient
       const posAttr = geometry.attributes.position;
       const vertexCount = posAttr.count;
-
-      // Precompute parametric ring angles (u along major circle, v around tube cross-section)
-      const uAngles = new Float32Array(vertexCount);
-      const vAngles = new Float32Array(vertexCount);
       const colors = new Float32Array(vertexCount * 3);
 
-      const cBlue = new THREE.Color('#93c5fd');
-      const cLavender = new THREE.Color('#c4b5fd');
-      const cCyan = new THREE.Color('#7dd3fc');
-      const cIndigo = new THREE.Color('#818cf8');
+      const cCobaltDeep = new THREE.Color('#1e40af');
+      const cCobaltBright = new THREE.Color('#2563eb');
+      const cTealDeep = new THREE.Color('#0f766e');
+      const cEmerald = new THREE.Color('#059669');
       const tmpColor = new THREE.Color();
+      const centerPt = new THREE.Vector3();
+      const offsetVec = new THREE.Vector3();
 
-      for (let i = 0; i < vertexCount; i++) {
-        const x = posAttr.getX(i);
-        const y = posAttr.getY(i);
-        const z = posAttr.getZ(i);
+      const ringStride = radialSegments + 1;
+      for (let i = 0; i <= tubularSegments; i++) {
+        const t = i / tubularSegments;
+        curve.getPointAt(t, centerPt);
 
-        const u = Math.atan2(y, x);
-        const radialDist = Math.sqrt(x * x + y * y) - majorRadius;
-        const v = Math.atan2(z, radialDist);
+        // Smooth asymmetric ribbon thickness modulation along the knot
+        const ribbonScale = 0.88 + 0.18 * Math.sin(t * Math.PI * 4 + 0.5);
 
-        uAngles[i] = u;
-        vAngles[i] = v;
-
-        // Smooth, cohesive color blend around the ring: blue -> lavender -> mint -> indigo
-        const phase = ((u + Math.PI) / (2 * Math.PI)) * 4;
+        // Gradient cycle: Deep Cobalt -> Deep Teal -> Subtle Emerald -> Luminous Cobalt
+        const phase = t * 4;
         const seg = Math.floor(phase) % 4;
         const frac = phase - Math.floor(phase);
-        const palette = [cBlue, cLavender, cCyan, cIndigo];
+        const palette = [cCobaltDeep, cTealDeep, cEmerald, cCobaltBright];
         tmpColor.copy(palette[seg]).lerp(palette[(seg + 1) % 4], frac);
 
-        colors[i * 3] = tmpColor.r;
-        colors[i * 3 + 1] = tmpColor.g;
-        colors[i * 3 + 2] = tmpColor.b;
-      }
-      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        for (let j = 0; j < ringStride; j++) {
+          const idx = i * ringStride + j;
+          if (idx >= vertexCount) continue;
 
-      const sculptTwistedTorus = (time) => {
-        const arr = posAttr.array;
-        const breathe = 1 + Math.sin(time * 0.75) * 0.025;
+          offsetVec.fromBufferAttribute(posAttr, idx).sub(centerPt);
+          // Elliptical Möbius flattening & gentle twist
+          const vAngle = (j / radialSegments) * Math.PI * 2 + t * Math.PI * 3;
+          const squeeze = 1.0 + 0.22 * Math.cos(2 * vAngle);
+          offsetVec.multiplyScalar(ribbonScale * squeeze).add(centerPt);
 
-        for (let i = 0; i < vertexCount; i++) {
-          const u = uAngles[i];
-          const v = vAngles[i];
+          posAttr.setXYZ(idx, offsetVec.x, offsetVec.y, offsetVec.z);
 
-          // Gentle organic wave along the ring path
-          const ringR = majorRadius + Math.cos(2 * u + time * 0.35) * 0.055;
-          const waveZ = Math.sin(3 * u - time * 0.4) * 0.085;
-
-          // Smooth elliptical cross-section twisted 1.5x around the ring
-          const twist = u * 1.5 + time * 0.22;
-          const tubeMod =
-            tubeRadius *
-            breathe *
-            (0.86 + 0.24 * Math.cos(2 * (v + twist)) + 0.05 * Math.sin(u * 2 + time * 0.5));
-
-          const localR = tubeMod * Math.cos(v);
-          const localZ = tubeMod * Math.sin(v);
-
-          const totalR = ringR + localR;
-          const ix = i * 3;
-          arr[ix] = totalR * Math.cos(u);
-          arr[ix + 1] = totalR * Math.sin(u);
-          arr[ix + 2] = localZ + waveZ;
+          colors[idx * 3] = tmpColor.r;
+          colors[idx * 3 + 1] = tmpColor.g;
+          colors[idx * 3 + 2] = tmpColor.b;
         }
-        posAttr.needsUpdate = true;
-        geometry.computeVertexNormals();
-      };
+      }
+
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geometry.computeVertexNormals();
 
       material = new THREE.MeshPhysicalMaterial({
         vertexColors: true,
         color: new THREE.Color('#ffffff'),
-        roughness: 0.12,
-        metalness: 0.05,
+        roughness: 0.16,
+        metalness: 0.32,
         clearcoat: 1.0,
         clearcoatRoughness: 0.06,
-        iridescence: 0.92,
-        iridescenceIOR: 1.33,
-        iridescenceThicknessRange: [200, 520],
-        sheen: 0.85,
+        iridescence: 0.78,
+        iridescenceIOR: 1.4,
+        iridescenceThicknessRange: [220, 460],
+        sheen: 0.45,
         sheenRoughness: 0.25,
-        sheenColor: new THREE.Color('#a78bfa'),
-        envMapIntensity: 1.35,
-        transparent: true,
-        opacity: 0.9,
+        sheenColor: new THREE.Color('#e0f2fe'),
+        envMapIntensity: 1.45,
       });
 
-      ringMesh = new THREE.Mesh(geometry, material);
-      ringMesh.rotation.set(0.42, -0.35, 0.18);
-      scene.add(ringMesh);
+      knotMesh = new THREE.Mesh(geometry, material);
+      knotMesh.rotation.set(0.35, -0.45, 0.2);
+      scene.add(knotMesh);
 
-      // Cohesive lighting: pearl white, icy blue, soft lavender, emerald-mint, faint navy
-      const ambient = new THREE.AmbientLight('#f8fafc', 0.65);
+      // Crisp studio lighting for depth and pearlescent edge contrast
+      const ambient = new THREE.AmbientLight('#e2e8f0', 0.45);
       scene.add(ambient);
 
-      const hemi = new THREE.HemisphereLight('#bae6fd', '#ddd6fe', 0.85);
-      scene.add(hemi);
+      const keyLight = new THREE.DirectionalLight('#ffffff', 1.85);
+      keyLight.position.set(4.5, 5, 4.5);
+      scene.add(keyLight);
 
-      const icyKey = new THREE.DirectionalLight('#60a5fa', 1.65);
-      icyKey.position.set(4, 4, 4);
-      scene.add(icyKey);
+      const cobaltRim = new THREE.PointLight('#3b82f6', 3.2, 16);
+      cobaltRim.position.set(-4, 2.5, 3);
+      scene.add(cobaltRim);
 
-      const lavenderFill = new THREE.PointLight('#a78bfa', 2.8, 14);
-      lavenderFill.position.set(-3.5, 2.2, 3.5);
-      scene.add(lavenderFill);
+      const tealFill = new THREE.PointLight('#14b8a6', 2.8, 16);
+      tealFill.position.set(3.5, -3.0, 3.2);
+      scene.add(tealFill);
 
-      const cyanAccent = new THREE.PointLight('#7dd3fc', 2.4, 14);
-      cyanAccent.position.set(2.8, -3.2, 3.2);
-      scene.add(cyanAccent);
+      const emeraldBack = new THREE.DirectionalLight('#10b981', 0.9);
+      emeraldBack.position.set(-2, -4, -3.5);
+      scene.add(emeraldBack);
 
-      const navyDepth = new THREE.DirectionalLight('#1e3a8a', 0.55);
-      navyDepth.position.set(-2, -4, -3);
-      scene.add(navyDepth);
-
-      // Subtle cursor-responsive movement
+      // Subtle cursor-responsive tilt
       const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
       const handlePointerMove = (e) => {
         if (prefersReducedMotion) return;
         const nx = (e.clientX / window.innerWidth) * 2 - 1;
         const ny = (e.clientY / window.innerHeight) * 2 - 1;
-        pointer.targetX = nx * 0.24;
-        pointer.targetY = -ny * 0.18;
+        pointer.targetX = nx * 0.22;
+        pointer.targetY = -ny * 0.16;
       };
       window.addEventListener('pointermove', handlePointerMove, { passive: true });
 
@@ -302,16 +300,14 @@ export const IridescentOrb3D = () => {
         const t = clock.getElapsedTime();
 
         if (!prefersReducedMotion) {
-          sculptTwistedTorus(t);
-
           pointer.x += (pointer.targetX - pointer.x) * 0.04;
           pointer.y += (pointer.targetY - pointer.y) * 0.04;
 
-          ringMesh.rotation.y = -0.35 + t * 0.14 + pointer.x * 0.55;
-          ringMesh.rotation.x = 0.42 + Math.sin(t * 0.35) * 0.12 + pointer.y * 0.45;
-          ringMesh.rotation.z = 0.18 + Math.cos(t * 0.28) * 0.08;
-          ringMesh.position.y = Math.sin(t * 0.85) * 0.065 + pointer.y * 0.08;
-          ringMesh.position.x = pointer.x * 0.1;
+          knotMesh.rotation.y = -0.45 + t * 0.14 + pointer.x * 0.5;
+          knotMesh.rotation.x = 0.35 + Math.sin(t * 0.35) * 0.1 + pointer.y * 0.4;
+          knotMesh.rotation.z = 0.2 + Math.cos(t * 0.25) * 0.06;
+          knotMesh.position.y = Math.sin(t * 0.85) * 0.06 + pointer.y * 0.07;
+          knotMesh.position.x = pointer.x * 0.08;
         }
 
         renderer.render(scene, camera);
@@ -321,8 +317,6 @@ export const IridescentOrb3D = () => {
         }
       };
 
-      // Sculpt initial static frame
-      sculptTwistedTorus(0.8);
       renderFrame();
 
       const handleMotionChange = (e) => {
@@ -376,7 +370,7 @@ export const IridescentOrb3D = () => {
 
   return (
     <div ref={containerRef} className="ls-hero-orb-wrap" aria-hidden="true">
-      {!webglSupported && <StaticRingFallback />}
+      {!webglSupported && <StaticKnotFallback />}
     </div>
   );
 };

@@ -32,6 +32,31 @@ export const Navbar = () => {
           aria-label="LimeSurvey Home"
           onClick={() => setMobileOpen(false)}
         >
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 28 28"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            style={{ flexShrink: 0 }}
+          >
+            <defs>
+              <linearGradient id="ls-brand-grad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#1d4ed8" />
+                <stop offset="55%" stopColor="#0f766e" />
+                <stop offset="100%" stopColor="#059669" />
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="24" height="24" rx="7" fill="#0f172a" />
+            <path
+              d="M9.5 14.5C9.5 11.4624 11.9624 9 15 9H18.5V12.5C18.5 15.5376 16.0376 18 13 18H9.5V14.5Z"
+              stroke="url(#ls-brand-grad)"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <circle cx="14" cy="14" r="2.2" fill="#ffffff" />
+          </svg>
           <span
             style={{
               fontWeight: 700,

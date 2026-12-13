@@ -755,8 +755,8 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: var(--ls-radius-xl);
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.85) 100%);
   border: 1px solid rgba(15, 23, 42, 0.08);
-  padding: clamp(2.25rem, 5vw, 4rem) clamp(1.5rem, 4vw, 3.5rem);
-  margin-bottom: var(--ls-space-10);
+  padding: clamp(1.75rem, 3.6vw, 2.85rem) clamp(1.5rem, 4vw, 3.25rem);
+  margin-bottom: var(--ls-space-6);
   box-shadow: 0 20px 50px -15px rgba(15, 23, 42, 0.06);
 }
 
@@ -764,13 +764,13 @@ h1, h2, h3, h4, h5, h6 {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
   align-items: center;
-  gap: clamp(1.5rem, 4vw, 3rem);
+  gap: clamp(1.25rem, 3.5vw, 2.5rem);
 }
 
 .ls-hero-orb-wrap {
-  width: 380px;
+  width: 325px;
   max-width: 100%;
   aspect-ratio: 1 / 1;
   margin: 0 auto;
@@ -812,17 +812,17 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   color: var(--ls-color-g-700);
   letter-spacing: 0.02em;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
 }
 
 .ls-hero-title {
-  font-size: clamp(2.35rem, 5.2vw, 4rem);
+  font-size: clamp(2.25rem, 4.8vw, 3.65rem);
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1.06;
   color: var(--ls-color-g-900);
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .ls-hero-subtitle {
