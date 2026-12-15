@@ -44,81 +44,43 @@ export const LandingPage = () => {
     <div className="ls-container ls-animate-in" style={{ paddingTop: '20px', paddingBottom: '48px' }}>
       {/* Hero Section */}
       <section className="ls-hero-card" aria-labelledby="hero-heading">
-        <div className="ls-hero-layout">
-          <div className="ls-hero-content">
-            <div className="ls-hero-eyebrow">
-              <span className="ls-hero-eyebrow-dot" aria-hidden="true" />
-              <span>Private Surveys &amp; Secret-Ballot Voting</span>
-            </div>
+        <div className="ls-hero-brand">
+          <svg
+            className="ls-hero-logo"
+            viewBox="0 0 28 28"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="ls-hero-brand-grad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#1d4ed8" />
+                <stop offset="55%" stopColor="#0f766e" />
+                <stop offset="100%" stopColor="#059669" />
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="24" height="24" rx="7" fill="#0f172a" />
+            <path
+              d="M9.5 14.5C9.5 11.4624 11.9624 9 15 9H18.5V12.5C18.5 15.5376 16.0376 18 13 18H9.5V14.5Z"
+              stroke="url(#ls-hero-brand-grad)"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <circle cx="14" cy="14" r="2.2" fill="#ffffff" />
+          </svg>
 
-            <h1 id="hero-heading" className="ls-hero-heading">
-              Every voice matters.
-            </h1>
+          <h1 id="hero-heading" className="ls-hero-heading">
+            LimeSurvey
+          </h1>
+        </div>
 
-            <p className="ls-hero-subheading">
-              Intelligent surveys. Private voting. Decisions built on trust — where every response stays decoupled from voter identity.
-            </p>
-
-            <div className="ls-hero-actions">
-              <Link to="/login?role=voter" className="ls-btn ls-btn-primary ls-hero-btn">
-                <i className="ri-key-2-line" aria-hidden="true" />
-                <span>Enter access code</span>
-              </Link>
-              <Link to="/login?role=admin" className="ls-btn ls-btn-outline ls-hero-btn">
-                <i className="ri-shield-user-line" aria-hidden="true" />
-                <span>Administrator login</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Right Column: Compact Ballot Architecture Card */}
-          <div className="ls-hero-visual" aria-hidden="true">
-            <div className="ls-hero-stack">
-              <div className="ls-hero-stack-header">
-                <span>Secret-Ballot Pipeline</span>
-                <span className="ls-hero-stack-pill">ZKP Active</span>
-              </div>
-
-              <div className="ls-hero-step">
-                <div className="ls-hero-step-left">
-                  <div className="ls-hero-step-icon is-blue">
-                    <i className="ri-key-2-line" />
-                  </div>
-                  <div>
-                    <div className="ls-hero-step-title">Access Code Verified</div>
-                    <div className="ls-hero-step-sub">Eligibility &amp; schedule checked</div>
-                  </div>
-                </div>
-                <span className="ls-hero-step-tag">TOKEN</span>
-              </div>
-
-              <div className="ls-hero-step">
-                <div className="ls-hero-step-left">
-                  <div className="ls-hero-step-icon is-indigo">
-                    <i className="ri-shield-keyhole-line" />
-                  </div>
-                  <div>
-                    <div className="ls-hero-step-title">Identity Decoupled</div>
-                    <div className="ls-hero-step-sub">No voter ID or IP stored on ballot</div>
-                  </div>
-                </div>
-                <span className="ls-hero-step-tag">ZKP</span>
-              </div>
-
-              <div className="ls-hero-step">
-                <div className="ls-hero-step-left">
-                  <div className="ls-hero-step-icon is-emerald">
-                    <i className="ri-bar-chart-box-line" />
-                  </div>
-                  <div>
-                    <div className="ls-hero-step-title">Anonymous Insights</div>
-                    <div className="ls-hero-step-sub">Aggregated stats &amp; AI summaries</div>
-                  </div>
-                </div>
-                <span className="ls-hero-step-tag">LIVE</span>
-              </div>
-            </div>
-          </div>
+        <div className="ls-hero-actions">
+          <Link to="/login?role=voter" className="ls-btn ls-btn-primary ls-hero-btn">
+            Enter access code
+          </Link>
+          <Link to="/login?role=admin" className="ls-btn ls-btn-outline ls-hero-btn">
+            Administrator login
+          </Link>
         </div>
       </section>
 

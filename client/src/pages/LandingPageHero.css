@@ -2,105 +2,69 @@
    Hero Section Styles (Scoped to LandingPage Hero)
    ========================================================================== */
 
-@keyframes ls-hero-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .ls-hero-card {
   position: relative;
   overflow: hidden;
   background-color: var(--ls-color-white);
   background-image:
-    radial-gradient(at 88% 15%, rgba(219, 234, 254, 0.72) 0px, transparent 52%),
-    radial-gradient(at 68% 95%, rgba(237, 233, 254, 0.68) 0px, transparent 54%),
-    radial-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+    radial-gradient(at 15% 15%, rgba(219, 234, 254, 0.55) 0px, transparent 52%),
+    radial-gradient(at 85% 85%, rgba(237, 233, 254, 0.55) 0px, transparent 54%),
+    radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 24px 24px;
   border: 1px solid var(--ls-border-color);
   border-radius: var(--ls-radius-xl);
   box-shadow: var(--ls-shadow-overview);
-  padding: 36px 40px;
+  padding: 36px 24px;
   margin-bottom: var(--ls-space-6);
-  animation: ls-hero-enter 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.ls-hero-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  align-items: center;
-  gap: 36px;
-}
-
-.ls-hero-content {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  min-width: 0;
-}
-
-.ls-hero-eyebrow {
-  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 12px;
-  margin-bottom: 14px;
-  border-radius: var(--ls-radius-full);
-  background-color: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(15, 23, 42, 0.09);
-  color: var(--ls-color-g-800);
-  font-size: 13px;
-  font-weight: 500;
+  justify-content: center;
+  text-align: center;
 }
 
-.ls-hero-eyebrow-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: var(--ls-color-action);
-  flex-shrink: 0;
+.ls-hero-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.ls-hero-logo {
+  width: 48px;
+  height: 48px;
+  display: block;
 }
 
 .ls-hero-heading {
   font-family: var(--ls-font-sans);
-  font-size: clamp(2rem, 3.3vw, 2.75rem);
+  font-size: clamp(1.85rem, 3vw, 2.35rem);
   font-weight: 700;
-  line-height: 1.08;
+  line-height: 1.1;
   letter-spacing: -0.035em;
   color: var(--ls-color-g-900);
-  margin: 0 0 14px 0;
-}
-
-.ls-hero-subheading {
-  font-family: var(--ls-font-sans);
-  font-size: 17px;
-  font-weight: 400;
-  line-height: 1.55;
-  color: var(--ls-color-g-750);
-  max-width: 50ch;
-  margin: 0 0 24px 0;
+  margin: 0;
 }
 
 .ls-hero-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
 }
 
 .ls-hero-btn {
   height: 44px;
-  padding: 0 22px;
+  padding: 0 24px;
   font-size: 14.5px;
   font-weight: 500;
   border-radius: var(--ls-radius-full);
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
 }
 
 .ls-hero-btn:focus-visible {
@@ -109,149 +73,17 @@
   box-shadow: var(--ls-shadow-btn-focus);
 }
 
-/* Right Column: Architectural ZKP & Survey Flow Panel */
-.ls-hero-visual {
-  min-width: 0;
-}
-
-.ls-hero-stack {
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: var(--ls-radius-lg);
-  padding: 18px;
-  box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.12);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.ls-hero-stack-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ls-color-g-700);
-}
-
-.ls-hero-stack-pill {
-  font-size: 11px;
-  font-weight: 600;
-  color: #047857;
-  background-color: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  padding: 2px 8px;
-  border-radius: var(--ls-radius-full);
-}
-
-.ls-hero-step {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--ls-radius-md);
-  background-color: var(--ls-color-white);
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  transition: border-color var(--ls-transition-fast), transform var(--ls-transition-fast);
-}
-
-.ls-hero-step:hover {
-  border-color: rgba(79, 70, 229, 0.25);
-  transform: translateX(2px);
-}
-
-.ls-hero-step-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.ls-hero-step-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--ls-radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
-  flex-shrink: 0;
-}
-
-.ls-hero-step-icon.is-blue {
-  background-color: #eff6ff;
-  color: #2563eb;
-}
-
-.ls-hero-step-icon.is-indigo {
-  background-color: #eef2ff;
-  color: #4f46e5;
-}
-
-.ls-hero-step-icon.is-emerald {
-  background-color: #ecfdf5;
-  color: #059669;
-}
-
-.ls-hero-step-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ls-color-g-900);
-  line-height: 1.25;
-}
-
-.ls-hero-step-sub {
-  font-size: 11.5px;
-  color: var(--ls-color-g-600);
-}
-
-.ls-hero-step-tag {
-  font-family: var(--ls-font-mono);
-  font-size: 11px;
-  color: var(--ls-color-g-700);
-  background-color: var(--ls-color-g-100);
-  border: 1px solid var(--ls-color-g-200);
-  padding: 2px 7px;
-  border-radius: 5px;
-  white-space: nowrap;
-}
-
-@media (max-width: 900px) {
-  .ls-hero-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .ls-hero-visual {
-    display: none;
-  }
-}
-
 @media (max-width: 599px) {
   .ls-hero-card {
-    padding: 24px 18px;
+    padding: 28px 16px;
   }
 
   .ls-hero-actions {
     flex-direction: column;
-    width: 100%;
+    gap: 12px;
   }
 
   .ls-hero-btn {
     width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ls-hero-card {
-    animation: none;
-  }
-
-  .ls-hero-step:hover {
-    transform: none;
   }
 }
