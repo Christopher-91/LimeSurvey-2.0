@@ -44,43 +44,50 @@ export const LandingPage = () => {
     <div className="ls-container ls-animate-in" style={{ paddingTop: '20px', paddingBottom: '48px' }}>
       {/* Hero Section */}
       <section className="ls-hero-card" aria-labelledby="hero-heading">
-        <div className="ls-hero-brand">
-          <svg
-            className="ls-hero-logo"
-            viewBox="0 0 28 28"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="ls-hero-brand-grad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#1d4ed8" />
-                <stop offset="55%" stopColor="#0f766e" />
-                <stop offset="100%" stopColor="#059669" />
-              </linearGradient>
-            </defs>
-            <rect x="2" y="2" width="24" height="24" rx="7" fill="#0f172a" />
-            <path
-              d="M9.5 14.5C9.5 11.4624 11.9624 9 15 9H18.5V12.5C18.5 15.5376 16.0376 18 13 18H9.5V14.5Z"
-              stroke="url(#ls-hero-brand-grad)"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
+        <div className="ls-hero-aura" aria-hidden="true" />
+
+        {/* Concentric Orbital Rings & Dotted Arcs Backdrop */}
+        <svg
+          className="ls-hero-rings"
+          viewBox="0 0 1120 260"
+          preserveAspectRatio="xMidYMid slice"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          {/* Solid hairline concentric arcs */}
+          <circle cx="560" cy="88" r="145" fill="none" stroke="rgba(15, 23, 42, 0.055)" strokeWidth="1" />
+          <circle cx="560" cy="88" r="245" fill="none" stroke="rgba(15, 23, 42, 0.05)" strokeWidth="1" />
+          <circle cx="560" cy="88" r="350" fill="none" stroke="rgba(15, 23, 42, 0.045)" strokeWidth="1" />
+          <circle cx="560" cy="88" r="465" fill="none" stroke="rgba(15, 23, 42, 0.035)" strokeWidth="1" />
+
+          {/* Dotted concentric rings */}
+          <circle cx="560" cy="88" r="195" fill="none" stroke="rgba(15, 23, 42, 0.14)" strokeWidth="1.4" strokeDasharray="1.5 11" strokeLinecap="round" />
+          <circle cx="560" cy="88" r="295" fill="none" stroke="rgba(15, 23, 42, 0.12)" strokeWidth="1.4" strokeDasharray="1.5 12" strokeLinecap="round" />
+          <circle cx="560" cy="88" r="405" fill="none" stroke="rgba(15, 23, 42, 0.1)" strokeWidth="1.4" strokeDasharray="1.5 13" strokeLinecap="round" />
+          <circle cx="560" cy="88" r="520" fill="none" stroke="rgba(15, 23, 42, 0.075)" strokeWidth="1.4" strokeDasharray="1.5 14" strokeLinecap="round" />
+        </svg>
+
+        <div className="ls-hero-inner">
+          <div className="ls-hero-brand">
+            <img
+              src="https://www.limesurvey.org/images/limesurvey/svg/logo_limesurvey_head.svg"
+              alt="LimeSurvey Logo"
+              className="ls-hero-logo"
             />
-            <circle cx="14" cy="14" r="2.2" fill="#ffffff" />
-          </svg>
+            <h1 id="hero-heading" className="ls-hero-heading">
+              LimeSurvey
+            </h1>
+          </div>
 
-          <h1 id="hero-heading" className="ls-hero-heading">
-            LimeSurvey
-          </h1>
-        </div>
-
-        <div className="ls-hero-actions">
-          <Link to="/login?role=voter" className="ls-btn ls-btn-primary ls-hero-btn">
-            Enter access code
-          </Link>
-          <Link to="/login?role=admin" className="ls-btn ls-btn-outline ls-hero-btn">
-            Administrator login
-          </Link>
+          <div className="ls-hero-actions">
+            <Link to="/login?role=voter" className="ls-hero-btn ls-hero-btn-primary">
+              <span>Enter Access Code</span>
+              <span aria-hidden="true">&rarr;</span>
+            </Link>
+            <Link to="/login?role=admin" className="ls-hero-btn ls-hero-btn-secondary">
+              Administrator Login
+            </Link>
+          </div>
         </div>
       </section>
 
