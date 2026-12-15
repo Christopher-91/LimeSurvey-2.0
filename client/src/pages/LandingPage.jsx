@@ -1,42 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
-import { useAuth } from '../context/AuthContext.jsx';
 import ukraineFlag from '../assets/ukraine-flag.svg';
 import './LandingPageHero.css';
 
 export const LandingPage = () => {
-  const navigate = useNavigate();
-  const { login } = useAuth();
   const [surveys, setSurveys] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [privacyFilter, setPrivacyFilter] = useState('all'); // 'all' | 'zkp' | 'standard'
-  const [accessCode, setAccessCode] = useState('');
-  const [codeError, setCodeError] = useState('');
-  const [isSubmittingCode, setIsSubmittingCode] = useState(false);
-
-  const handleAccessSubmit = async (e) => {
-    e.preventDefault();
-    const trimmed = accessCode.trim();
-    if (!trimmed) {
-      setCodeError('Please enter your access code.');
-      return;
-    }
-    setCodeError('');
-    setIsSubmittingCode(true);
-    try {
-      const data = await login({
-        role: 'voter',
-        identifier: trimmed,
-      });
-      navigate(data.redirectTo || '/voter/dashboard');
-    } catch (err) {
-      setCodeError(err.message || 'Authentication failed. Please check your access code.');
-    } finally {
-      setIsSubmittingCode(false);
-    }
-  };
 
   useEffect(() => {
     const fetchSurveys = async () => {
@@ -71,168 +43,14 @@ export const LandingPage = () => {
   return (
     <div className="ls-container ls-animate-in" style={{ paddingTop: '20px', paddingBottom: '48px' }}>
       {/* Hero Section */}
-      <section className="ls-hero-card" aria-labelledby="hero-heading">
-        <div className="ls-hero-layout">
-          {/* Left Column */}
-          <div className="ls-hero-content">
-            <span className="ls-hero-eyebrow-pill">Surveys and secret ballots</span>
-
-            <h1 id="hero-heading" className="ls-hero-heading">
-              Collect honest answers. Keep every voter private.
-            </h1>
-
-            <p className="ls-hero-subheading">
-              Create surveys, run secret-ballot votes and analyse results on one platform, where answers are never linked to voter identities.
-            </p>
-
-            <form className="ls-hero-form" onSubmit={handleAccessSubmit} noValidate>
-              <div className="ls-hero-form-row">
-                <div className="ls-hero-input-wrap">
-                  <label htmlFor="hero-access-code" className="ls-sr-only">
-                    Access code
-                  </label>
-                  <span className="ls-hero-input-icon" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="7.5" cy="15.5" r="5.5" />
-                      <path d="m21 2-9.6 9.6" />
-                      <path d="m15.5 7.5 3 3L22 7l-3-3" />
-                    </svg>
-                  </span>
-                  <input
-                    id="hero-access-code"
-                    type="text"
-                    className={`ls-hero-input ${codeError ? 'is-error' : ''}`}
-                    placeholder="Enter your access code"
-                    value={accessCode}
-                    onChange={(e) => {
-                      setAccessCode(e.target.value);
-                      if (codeError) setCodeError('');
-                    }}
-                    disabled={isSubmittingCode}
-                    autoComplete="off"
-                    aria-invalid={Boolean(codeError)}
-                    aria-describedby={codeError ? 'hero-access-error' : undefined}
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="ls-btn ls-btn-primary ls-hero-submit-btn"
-                  disabled={isSubmittingCode}
-                >
-                  {isSubmittingCode ? 'Verifying...' : 'Start survey'}
-                </button>
-              </div>
-
-              {codeError && (
-                <div id="hero-access-error" className="ls-hero-error" role="alert">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="8" x2="12" y2="12" />
-                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                  </svg>
-                  <span>{codeError}</span>
-                </div>
-              )}
-            </form>
-
-            <div className="ls-hero-secondary-row">
-              <Link
-                to="/login?role=admin"
-                className="ls-btn ls-btn-outline ls-hero-admin-btn"
-              >
-                Administrator sign in
-              </Link>
-            </div>
-
-            <div className="ls-hero-proof-row">
-              <div className="ls-hero-proof-item">
-                <svg className="ls-hero-proof-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  <path d="m9 12 2 2 4-4" />
-                </svg>
-                <span>Zero-knowledge ballots</span>
-              </div>
-
-              <div className="ls-hero-proof-item">
-                <svg className="ls-hero-proof-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <line x1="8" y1="6" x2="21" y2="6" />
-                  <line x1="8" y1="12" x2="21" y2="12" />
-                  <line x1="8" y1="18" x2="21" y2="18" />
-                  <line x1="3" y1="6" x2="3.01" y2="6" />
-                  <line x1="3" y1="12" x2="3.01" y2="12" />
-                  <line x1="3" y1="18" x2="3.01" y2="18" />
-                </svg>
-                <span>22 question types</span>
-              </div>
-
-              <div className="ls-hero-proof-item">
-                <svg className="ls-hero-proof-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="2" y1="12" x2="22" y2="12" />
-                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                </svg>
-                <span>15+ languages</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Decorative Product Preview Card */}
-          <div className="ls-hero-preview-col" aria-hidden="true">
-            <div className="ls-hero-preview-backdrop">
-              <div className="ls-hero-preview-card">
-                <div className="ls-hero-preview-header">
-                  <div className="ls-hero-preview-title">Annual Governance &amp; Policy Ballot</div>
-                  <span className="ls-hero-preview-badge">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                    </svg>
-                    <span>ZKP Protected</span>
-                  </span>
-                </div>
-
-                <p className="ls-hero-preview-question">
-                  Should quarterly security and treasury audits be published to all members?
-                </p>
-
-                <div className="ls-hero-preview-options">
-                  <div className="ls-hero-preview-option is-selected">
-                    <span className="ls-hero-preview-radio">
-                      <span className="ls-hero-preview-radio-dot" />
-                    </span>
-                    <span>Yes, publish quarterly summaries</span>
-                  </div>
-                  <div className="ls-hero-preview-option">
-                    <span className="ls-hero-preview-radio" />
-                    <span>No, maintain annual reporting</span>
-                  </div>
-                </div>
-
-                <div className="ls-hero-preview-results">
-                  <div className="ls-hero-preview-results-label">
-                    <span>Anonymous results</span>
-                    <span>148 ballots</span>
-                  </div>
-                  <div className="ls-hero-preview-bars">
-                    <div className="ls-hero-preview-bar-row">
-                      <span>Yes</span>
-                      <div className="ls-hero-preview-bar-track">
-                        <div className="ls-hero-preview-bar-fill" style={{ width: '74%' }} />
-                      </div>
-                      <span className="ls-hero-preview-bar-pct">74%</span>
-                    </div>
-                    <div className="ls-hero-preview-bar-row">
-                      <span>No</span>
-                      <div className="ls-hero-preview-bar-track">
-                        <div className="ls-hero-preview-bar-fill is-muted" style={{ width: '26%' }} />
-                      </div>
-                      <span className="ls-hero-preview-bar-pct">26%</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+      <section className="ls-hero-card" aria-label="Portal Actions">
+        <div className="ls-hero-actions">
+          <Link to="/login?role=voter" className="ls-btn ls-btn-primary ls-hero-btn">
+            Enter access code
+          </Link>
+          <Link to="/login?role=admin" className="ls-btn ls-btn-outline ls-hero-btn">
+            Administrator login
+          </Link>
         </div>
       </section>
 
