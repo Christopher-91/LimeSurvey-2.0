@@ -60,8 +60,6 @@
 }
 
 .ls-hero-logo {
-  width: 64px;
-  height: 64px;
   display: block;
   filter: drop-shadow(0 6px 14px rgba(16, 185, 129, 0.24));
 }

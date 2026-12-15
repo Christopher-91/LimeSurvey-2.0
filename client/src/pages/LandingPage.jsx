@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
+import { LimeSurveyLogo } from '../components/LimeSurveyLogo.jsx';
 import ukraineFlag from '../assets/ukraine-flag.svg';
 import './LandingPageHero.css';
 
@@ -69,11 +70,7 @@ export const LandingPage = () => {
 
         <div className="ls-hero-inner">
           <div className="ls-hero-brand">
-            <img
-              src="https://www.limesurvey.org/images/limesurvey/svg/logo_limesurvey_head.svg"
-              alt="LimeSurvey Logo"
-              className="ls-hero-logo"
-            />
+            <LimeSurveyLogo size={68} className="ls-hero-logo" />
             <h1 id="hero-heading" className="ls-hero-heading">
               LimeSurvey
             </h1>
