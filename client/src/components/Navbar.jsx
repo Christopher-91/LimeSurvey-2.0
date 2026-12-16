@@ -32,14 +32,21 @@ export const Navbar = () => {
           className="ls-navbar-brand"
           aria-label="LimeSurvey Home"
           onClick={() => setMobileOpen(false)}
+          style={{ gap: '8px' }}
         >
-          <LimeSurveyLogo size={28} style={{ flexShrink: 0 }} />
+          <LimeSurveyLogo
+            size={28}
+            style={{ flexShrink: 0, display: 'block', transform: 'translateY(-2px)' }}
+          />
           <span
             style={{
               fontWeight: 700,
               fontSize: '18px',
+              lineHeight: 1,
               letterSpacing: '-0.035em',
               color: '#0f172a',
+              display: 'inline-block',
+              transform: 'translateY(1px)',
             }}
           >
             LimeSurvey
