@@ -355,12 +355,21 @@ export const LandingPage = () => {
         )}
       </section>
 
+      {/* Horizontal Divider Separating Public Surveys from Solidarity Banner */}
+      <div
+        style={{
+          width: '100%',
+          margin: '40px 0 28px 0',
+          borderTop: '1px solid rgba(15, 23, 42, 0.09)',
+        }}
+      />
+
       {/* Ukraine Solidarity Banner */}
       <div
         className="ls-card"
         style={{
           width: '100%',
-          marginTop: '48px',
+          marginTop: 0,
           padding: 0,
           overflow: 'hidden',
           borderRadius: '14px',
