@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 /**
  * LimeSurvey emblem mark (leaf & segmented ring) extracted from the official SVG geometry
- * and shaded in crisp emerald-mint tones matching the modern portal.
+ * and shaded in cohesive purple-indigo tones matching the modern portal.
  */
 export const LimeSurveyLogo = ({ size = 32, className = '', style = {} }) => {
   const height = Math.round((size * 45) / 42);
-  const gradId = `ls-emblem-grad-${size}`;
+  const uid = useId().replace(/:/g, '');
+  const gradId = `ls-emblem-grad-${uid}`;
 
   return (
     <svg
@@ -21,9 +22,9 @@ export const LimeSurveyLogo = ({ size = 32, className = '', style = {} }) => {
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="42" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#34d399" />
-          <stop offset="50%" stopColor="#10b981" />
-          <stop offset="100%" stopColor="#047857" />
+          <stop offset="0%" stopColor="#a78bfa" />
+          <stop offset="50%" stopColor="#6d28d9" />
+          <stop offset="100%" stopColor="#4c1d95" />
         </linearGradient>
       </defs>
       <path
