@@ -438,9 +438,8 @@ export const LandingPage = () => {
       {/* Minimalist LimeSurvey Footer */}
       <footer
         style={{
-          marginTop: '32px',
-          paddingTop: '20px',
-          borderTop: '1px solid rgba(15, 23, 42, 0.06)',
+          marginTop: '14px',
+          paddingTop: 0,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
