@@ -42,7 +42,7 @@ export const LandingPage = () => {
   });
 
   return (
-    <div className="ls-container ls-animate-in" style={{ paddingTop: '20px', paddingBottom: '48px' }}>
+    <div className="ls-container ls-animate-in" style={{ paddingTop: '20px', paddingBottom: '16px' }}>
       {/* Hero Section */}
       <section className="ls-hero-card" aria-labelledby="hero-heading">
         <div className="ls-hero-aura" aria-hidden="true" />
