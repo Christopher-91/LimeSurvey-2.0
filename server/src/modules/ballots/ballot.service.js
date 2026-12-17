@@ -1,0 +1,1018 @@
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import PDFDocument from 'pdfkit';
+import { prisma } from '../../config/db.js';
+import { AuditService } from '../audit/audit.service.js';
+import {
+  parseCsvBallot,
+  parsePdfBallot,
+  parsePngBallot,
+} from './ballot.parser.js';
+import { JURISDICTIONS_DATASET } from './jurisdictions.data.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const UPLOADS_ROOT = path.resolve(__dirname, '../../../uploads/ballots');
+
+function generateElectionCode(countryCode = 'XX') {
+  const yr = new Date().getFullYear();
+  const rnd = crypto.randomBytes(3).toString('hex').toUpperCase();
+  const cc = String(countryCode || 'XX')
+    .replace(/[^A-Za-z0-9]/g, '')
+    .slice(0, 3)
+    .toUpperCase();
+  return `VX-${yr}-${cc || 'EL'}-${rnd}`;
+}
+
+function getCountryCode(countryName) {
+  for (const reg of JURISDICTIONS_DATASET) {
+    const found = reg.countries.find(
+      (c) => c.name.toLowerCase() === String(countryName || '').toLowerCase()
+    );
+    if (found) return found.code;
+  }
+  return String(countryName || 'EL').slice(0, 2).toUpperCase();
+}
+
+export class BallotService {
+  static getJurisdictions() {
+    return JURISDICTIONS_DATASET;
+  }
+
+  static async createElection(payload, adminUser = null) {
+    const {
+      title,
+      electionDate,
+      country,
+      stateRegion,
+      district,
+      maxSelections = 1,
+      zeroKnowledgeEnabled = false,
+      parties = [],
+    } = payload || {};
+
+    if (!title || !String(title).trim()) {
+      const err = new Error('Election title is required.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!country || !stateRegion || !district) {
+      const err = new Error('Complete jurisdiction (Country, State/Region, and District) is required.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!Array.isArray(parties) || parties.length < 2) {
+      const err = new Error('At least 2 official competing parties are required.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const validParties = parties
+      .map((p, idx) => ({
+        name: String(p.name || '').trim(),
+        shortCode: p.shortCode ? String(p.shortCode).trim().toUpperCase().slice(0, 32) : null,
+        candidateName: p.candidateName ? String(p.candidateName).trim().slice(0, 192) : null,
+        colorHex: p.colorHex ? String(p.colorHex).trim().slice(0, 16) : '#4f46e5',
+        displayOrder: typeof p.displayOrder === 'number' ? p.displayOrder : idx + 1,
+      }))
+      .filter((p) => p.name.length > 0);
+
+    if (validParties.length < 2) {
+      const err = new Error('At least 2 parties must have non-empty names.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const parsedMaxSelections = Math.max(1, parseInt(maxSelections, 10) || 1);
+    const electionCode = generateElectionCode(getCountryCode(country));
+    const parsedDate = electionDate ? new Date(electionDate) : null;
+
+    const created = await prisma.$transaction(async (tx) => {
+      const election = await tx.ballotElection.create({
+        data: {
+          title: String(title).trim(),
+          electionDate: parsedDate && !isNaN(parsedDate.getTime()) ? parsedDate : null,
+          country: String(country).trim(),
+          stateRegion: String(stateRegion).trim(),
+          district: String(district).trim(),
+          electionCode,
+          maxSelections: parsedMaxSelections,
+          zeroKnowledgeEnabled: Boolean(zeroKnowledgeEnabled),
+          status: 'READY_FOR_UPLOAD',
+          createdBy: adminUser?.id ? parseInt(adminUser.id, 10) : null,
+          parties: {
+            create: validParties,
+          },
+        },
+        include: {
+          parties: {
+            orderBy: { displayOrder: 'asc' },
+          },
+        },
+      });
+
+      return election;
+    });
+
+    if (adminUser) {
+      await AuditService.log({
+        userId: adminUser.id,
+        username: adminUser.username,
+        email: adminUser.email,
+        fullName: adminUser.fullName,
+        action: 'BALLOT_ELECTION_LOCKED',
+        details: {
+          ballotElectionId: created.id,
+          electionCode: created.electionCode,
+          jurisdiction: `${created.country} > ${created.stateRegion} > ${created.district}`,
+        },
+      });
+    }
+
+    return created;
+  }
+
+  static async listElections() {
+    const elections = await prisma.ballotElection.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        parties: {
+          orderBy: { displayOrder: 'asc' },
+        },
+        creator: {
+          select: { id: true, username: true, fullName: true },
+        },
+        _count: {
+          select: { uploads: true, votes: true },
+        },
+      },
+    });
+
+    // Aggregate status counts per election using SQL
+    const statusRows = await prisma.$queryRaw`
+      SELECT
+        ballot_election_id AS "electionId",
+        COUNT(DISTINCT (ballot_upload_id::text || '-' || row_index::text))::int AS "ballotsCast",
+        COUNT(*) FILTER (WHERE status IN ('COUNTED', 'ADJUDICATED_VALID'))::int AS "validVotes",
+        COUNT(*) FILTER (WHERE status IN ('NEEDS_ADJUDICATION', 'OVERVOTE'))::int AS "needsReview",
+        COUNT(*) FILTER (WHERE status = 'NEEDS_ADJUDICATION')::int AS "pendingAdjudication"
+      FROM ballot_votes
+      GROUP BY ballot_election_id
+    `;
+
+    const statsMap = new Map(statusRows.map((r) => [Number(r.electionId), r]));
+
+    return elections.map((el) => {
+      const s = statsMap.get(el.id) || {
+        ballotsCast: 0,
+        validVotes: 0,
+        needsReview: 0,
+        pendingAdjudication: 0,
+      };
+      return {
+        ...el,
+        summary: {
+          uploadsCount: el._count?.uploads || 0,
+          ballotsCast: Number(s.ballotsCast || 0),
+          validVotes: Number(s.validVotes || 0),
+          needsReview: Number(s.needsReview || 0),
+          pendingAdjudication: Number(s.pendingAdjudication || 0),
+        },
+      };
+    });
+  }
+
+  static async getElectionDetails(electionId) {
+    const eId = parseInt(electionId, 10);
+    if (isNaN(eId)) {
+      const err = new Error('Invalid election ID.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const election = await prisma.ballotElection.findUnique({
+      where: { id: eId },
+      include: {
+        parties: { orderBy: { displayOrder: 'asc' } },
+        uploads: { orderBy: { uploadedAt: 'desc' } },
+        creator: { select: { id: true, username: true, fullName: true } },
+      },
+    });
+
+    if (!election) {
+      const err = new Error('Ballot election not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    // 1. Live SQL-aggregated party tally (GROUP BY party_id)
+    const partyCountsRaw = await prisma.$queryRaw`
+      SELECT
+        party_id AS "partyId",
+        COUNT(*)::int AS "votes"
+      FROM ballot_votes
+      WHERE ballot_election_id = ${eId}
+        AND status IN ('COUNTED', 'ADJUDICATED_VALID')
+        AND party_id IS NOT NULL
+      GROUP BY party_id
+    `;
+    const partyCountMap = new Map(
+      partyCountsRaw.map((row) => [Number(row.partyId), Number(row.votes)])
+    );
+
+    // 2. Ballot-level status summary via SQL
+    const summaryRaw = await prisma.$queryRaw`
+      SELECT
+        COUNT(DISTINCT (ballot_upload_id::text || '-' || row_index::text))::int AS "totalBallotsCast",
+        COUNT(*) FILTER (WHERE status IN ('COUNTED', 'ADJUDICATED_VALID'))::int AS "validVotes",
+        COUNT(DISTINCT (ballot_upload_id::text || '-' || row_index::text)) FILTER (WHERE status = 'UNDERVOTE')::int AS "undervotes",
+        COUNT(DISTINCT (ballot_upload_id::text || '-' || row_index::text)) FILTER (WHERE status = 'OVERVOTE')::int AS "overvotes",
+        COUNT(*) FILTER (WHERE status = 'NEEDS_ADJUDICATION')::int AS "pendingAdjudication"
+      FROM ballot_votes
+      WHERE ballot_election_id = ${eId}
+    `;
+
+    const summaryRow = summaryRaw[0] || {
+      totalBallotsCast: 0,
+      validVotes: 0,
+      undervotes: 0,
+      overvotes: 0,
+      pendingAdjudication: 0,
+    };
+
+    const validVotesTotal = Number(summaryRow.validVotes || 0);
+    const pendingAdjudication = Number(summaryRow.pendingAdjudication || 0);
+
+    const partyTally = election.parties
+      .map((party) => {
+        const votes = partyCountMap.get(party.id) || 0;
+        const percentage =
+          validVotesTotal > 0 ? Number(((votes / validVotesTotal) * 100).toFixed(2)) : 0;
+        return {
+          partyId: party.id,
+          name: party.name,
+          shortCode: party.shortCode,
+          candidateName: party.candidateName,
+          colorHex: party.colorHex || '#4f46e5',
+          displayOrder: party.displayOrder,
+          votes,
+          percentage,
+        };
+      })
+      .sort((a, b) => {
+        if (b.votes !== a.votes) return b.votes - a.votes;
+        return a.displayOrder - b.displayOrder;
+      });
+
+    // Determine leading party only if tally has valid votes and zero pending adjudications
+    let leadingPartyId = null;
+    if (pendingAdjudication === 0 && validVotesTotal > 0 && partyTally.length > 0) {
+      const top = partyTally[0];
+      const second = partyTally[1];
+      if (!second || top.votes > second.votes) {
+        leadingPartyId = top.partyId;
+      }
+    }
+
+    // 3. Fetch all votes to build Upload Summaries + Adjudication Queue
+    const allVotes = await prisma.ballotVote.findMany({
+      where: { ballotElectionId: eId },
+      orderBy: [{ createdAt: 'desc' }, { rowIndex: 'asc' }],
+      include: {
+        party: { select: { id: true, name: true, shortCode: true, colorHex: true } },
+        upload: {
+          select: {
+            id: true,
+            originalFilename: true,
+            fileFormat: true,
+            mimeType: true,
+            sha256Hash: true,
+            rawExtractedText: true,
+            uploadedAt: true,
+          },
+        },
+      },
+    });
+
+    const uploadVotesMap = new Map();
+    for (const v of allVotes) {
+      if (!uploadVotesMap.has(v.ballotUploadId)) uploadVotesMap.set(v.ballotUploadId, []);
+      uploadVotesMap.get(v.ballotUploadId).push(v);
+    }
+
+    const uploadsWithStatus = election.uploads.map((u) => {
+      const uVotes = uploadVotesMap.get(u.id) || [];
+      const distinctBallots = new Set(uVotes.map((v) => v.rowIndex)).size;
+      const needsAdjCount = uVotes.filter((v) => v.status === 'NEEDS_ADJUDICATION').length;
+      const overvoteCount = uVotes.filter((v) => v.status === 'OVERVOTE').length;
+      const undervoteCount = uVotes.filter((v) => v.status === 'UNDERVOTE').length;
+      const validCount = uVotes.filter(
+        (v) => v.status === 'COUNTED' || v.status === 'ADJUDICATED_VALID'
+      ).length;
+
+      let aggregateStatus = 'Counted';
+      if (needsAdjCount > 0) aggregateStatus = 'Needs Adjudication';
+      else if (overvoteCount > 0 && validCount === 0) aggregateStatus = 'Overvote';
+      else if (undervoteCount > 0 && validCount === 0) aggregateStatus = 'Undervote';
+      else if (overvoteCount > 0 || undervoteCount > 0) aggregateStatus = 'Counted (Mixed)';
+
+      return {
+        ...u,
+        ballotsExtracted: distinctBallots,
+        validCount,
+        undervoteCount,
+        overvoteCount,
+        needsAdjudicationCount: needsAdjCount,
+        aggregateStatus,
+      };
+    });
+
+    // Adjudication Queue: NEEDS_ADJUDICATION or OVERVOTE items
+    const reviewQueue = allVotes
+      .filter((v) => v.status === 'NEEDS_ADJUDICATION' || v.status === 'OVERVOTE')
+      .map((v) => ({
+        id: v.id,
+        ballotUploadId: v.ballotUploadId,
+        rowIndex: v.rowIndex,
+        status: v.status,
+        extractionMethod: v.extractionMethod,
+        confidenceScore: v.confidenceScore !== null ? Number(v.confidenceScore) : null,
+        auditMetadata: v.auditMetadata,
+        createdAt: v.createdAt,
+        upload: v.upload,
+      }));
+
+    return {
+      election: {
+        id: election.id,
+        title: election.title,
+        electionDate: election.electionDate,
+        country: election.country,
+        stateRegion: election.stateRegion,
+        district: election.district,
+        electionCode: election.electionCode,
+        maxSelections: election.maxSelections,
+        zeroKnowledgeEnabled: election.zeroKnowledgeEnabled,
+        status: election.status,
+        createdAt: election.createdAt,
+        creator: election.creator,
+      },
+      parties: election.parties,
+      summary: {
+        totalBallotsCast: Number(summaryRow.totalBallotsCast || 0),
+        validVotes: validVotesTotal,
+        undervotes: Number(summaryRow.undervotes || 0),
+        overvotes: Number(summaryRow.overvotes || 0),
+        pendingAdjudication,
+        isOfficial: pendingAdjudication === 0 && Number(summaryRow.totalBallotsCast || 0) > 0,
+        leadingPartyId,
+      },
+      partyTally,
+      uploads: uploadsWithStatus,
+      reviewQueue,
+    };
+  }
+
+  static async generateTemplate(electionId, format = 'csv') {
+    const details = await this.getElectionDetails(electionId);
+    const { election, parties } = details;
+    const fmt = String(format || 'csv').toLowerCase();
+
+    if (fmt === 'csv') {
+      const lines = ['ballot_id,selected_party'];
+      parties.forEach((p, idx) => {
+        const val = p.shortCode || p.name;
+        lines.push(`BALLOT-${String(idx + 1).padStart(3, '0')},"${val.replace(/"/g, '""')}"`);
+      });
+      lines.push(`BALLOT-${String(parties.length + 1).padStart(3, '0')},""`);
+
+      return {
+        contentType: 'text/csv; charset=utf-8',
+        filename: `${election.electionCode}_ballot_template.csv`,
+        buffer: Buffer.from(lines.join('\n'), 'utf8'),
+      };
+    }
+
+    if (fmt === 'pdf') {
+      const doc = new PDFDocument({ margin: 50, size: 'A4' });
+      const chunks = [];
+      doc.on('data', (c) => chunks.push(c));
+
+      const buffer = await new Promise((resolve, reject) => {
+        doc.on('end', () => resolve(Buffer.concat(chunks)));
+        doc.on('error', reject);
+
+        // Header bar
+        doc.rect(50, 45, 495, 78).fill('#0f172a');
+        doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(18).text('OFFICIAL PAPER BALLOT', 66, 60);
+        doc
+          .font('Helvetica')
+          .fontSize(10)
+          .fillColor('#cbd5e1')
+          .text(
+            `${election.country}  >  ${election.stateRegion}  >  ${election.district}`,
+            66,
+            84
+          );
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(10)
+          .fillColor('#a5b4fc')
+          .text(`Election Code: ${election.electionCode}`, 66, 100);
+
+        // Title & Rules
+        let y = 142;
+        doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(15).text(election.title, 50, y);
+        y += 22;
+
+        const dateStr = election.electionDate
+          ? new Date(election.electionDate).toISOString().split('T')[0]
+          : 'Unscheduled';
+        doc
+          .font('Helvetica')
+          .fontSize(10)
+          .fillColor('#475569')
+          .text(
+            `Election Date: ${dateStr}   |   Selection Limit: Vote for at most ${election.maxSelections}   |   Zero-Knowledge Audit: ${election.zeroKnowledgeEnabled ? 'Enabled' : 'Standard'}`,
+            50,
+            y
+          );
+        y += 22;
+
+        doc
+          .rect(50, y, 495, 28)
+          .fill('#f8fafc')
+          .stroke('#cbd5e1');
+        doc
+          .fillColor('#334155')
+          .font('Helvetica-Bold')
+          .fontSize(9.5)
+          .text(
+            `INSTRUCTIONS: Place an [X] inside one box (up to ${election.maxSelections}) to cast your vote. Leaving all blank records an Undervote.`,
+            60,
+            y + 9
+          );
+        y += 44;
+
+        // Contest box
+        doc.font('Helvetica-Bold').fontSize(11).fillColor('#0f172a').text('OFFICIAL COMPETING PARTIES / CANDIDATES', 50, y);
+        y += 18;
+
+        parties.forEach((p, idx) => {
+          if (y > 730) {
+            doc.addPage();
+            y = 55;
+          }
+          doc.rect(50, y, 495, 48).lineWidth(1).strokeColor('#cbd5e1').fillAndStroke('#ffffff', '#cbd5e1');
+          // Color stripe
+          doc.rect(50, y, 6, 48).fill(p.colorHex || '#4f46e5');
+          // Checkbox square (printable [ ] marker)
+          doc.rect(70, y + 14, 20, 20).lineWidth(1.5).stroke('#0f172a');
+          doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(12).text('[   ]', 66, y + 18, { width: 30, align: 'center' });
+
+          const titleLabel = p.shortCode ? `${p.name} (${p.shortCode})` : p.name;
+          doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(12).text(titleLabel, 104, y + 10);
+
+          const subLabel = p.candidateName
+            ? `Candidate: ${p.candidateName}`
+            : `Official Choice #${idx + 1}`;
+          doc.fillColor('#64748b').font('Helvetica').fontSize(9.5).text(subLabel, 104, y + 27);
+
+          y += 58;
+        });
+
+        doc
+          .font('Helvetica')
+          .fontSize(8.5)
+          .fillColor('#94a3b8')
+          .text(
+            `Generated by LimeSurvey VxAdmin Tabulation Module • Verification Code: ${election.electionCode}`,
+            50,
+            775,
+            { align: 'center', width: 495 }
+          );
+
+        doc.end();
+      });
+
+      return {
+        contentType: 'application/pdf',
+        filename: `${election.electionCode}_official_ballot.pdf`,
+        buffer,
+      };
+    }
+
+    const err = new Error('Unsupported template format. Use csv or pdf.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  static async processUploads(electionId, files = [], adminUser = null) {
+    const eId = parseInt(electionId, 10);
+    if (isNaN(eId)) {
+      const err = new Error('Invalid election ID.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!Array.isArray(files) || files.length === 0) {
+      const err = new Error('No ballot files were uploaded.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const election = await prisma.ballotElection.findUnique({
+      where: { id: eId },
+      include: { parties: { orderBy: { displayOrder: 'asc' } } },
+    });
+    if (!election) {
+      const err = new Error('Ballot election not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (election.status === 'CLOSED') {
+      const err = new Error('This election is closed and no longer accepts ballot uploads.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const electionUploadDir = path.join(UPLOADS_ROOT, String(eId));
+    fs.mkdirSync(electionUploadDir, { recursive: true });
+
+    const processedUploads = [];
+    const rejectedDuplicates = [];
+    const newlyFlaggedVotes = [];
+
+    for (const file of files) {
+      const ext = path.extname(file.originalname || '').toLowerCase().replace('.', '');
+      if (!['csv', 'png', 'pdf'].includes(ext)) {
+        const err = new Error(
+          `Unsupported file format for "${file.originalname}". Allowed formats: .csv, .png, .pdf.`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const sha256Hash = crypto.createHash('sha256').update(file.buffer).digest('hex');
+
+      // Duplicate check against (ballot_election_id, sha256_hash)
+      const existing = await prisma.ballotUpload.findUnique({
+        where: {
+          ballotElectionId_sha256Hash: {
+            ballotElectionId: eId,
+            sha256Hash,
+          },
+        },
+      });
+
+      if (existing) {
+        rejectedDuplicates.push({
+          filename: file.originalname,
+          sha256Hash,
+          existingUploadId: existing.id,
+          reason: `Duplicate ballot file detected (SHA-256 ${sha256Hash.slice(0, 12)}... matches "${existing.originalFilename}"). Rejected to prevent double-counting.`,
+        });
+        continue;
+      }
+
+      // Persist physical file for adjudication previews
+      const safeName = `${Date.now()}_${sha256Hash.slice(0, 10)}_${path
+        .basename(file.originalname)
+        .replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const storedPath = path.join(electionUploadDir, safeName);
+      fs.writeFileSync(storedPath, file.buffer);
+
+      // Format-specific extraction
+      let parsedResult;
+      if (ext === 'csv') {
+        parsedResult = await parseCsvBallot(file.buffer, election.parties, election.maxSelections);
+      } else if (ext === 'pdf') {
+        parsedResult = await parsePdfBallot(file.buffer, election.parties, election.maxSelections);
+      } else {
+        parsedResult = await parsePngBallot(file.buffer, election.parties, election.maxSelections);
+      }
+
+      try {
+        const createdUpload = await prisma.$transaction(async (tx) => {
+          const uploadRec = await tx.ballotUpload.create({
+            data: {
+              ballotElectionId: eId,
+              originalFilename: file.originalname,
+              storedFilename: safeName,
+              fileFormat: ext,
+              mimeType: file.mimetype || (ext === 'csv' ? 'text/csv' : ext === 'pdf' ? 'application/pdf' : 'image/png'),
+              fileSize: file.size || file.buffer.length,
+              sha256Hash,
+              rawExtractedText: parsedResult.rawExtractedText || null,
+            },
+          });
+
+          if (parsedResult.votes && parsedResult.votes.length > 0) {
+            await tx.ballotVote.createMany({
+              data: parsedResult.votes.map((v) => ({
+                ballotElectionId: eId,
+                ballotUploadId: uploadRec.id,
+                rowIndex: v.rowIndex || 1,
+                partyId: v.partyId || null,
+                status: v.status,
+                extractionMethod: v.extractionMethod,
+                confidenceScore: v.confidenceScore !== undefined ? v.confidenceScore : null,
+                auditMetadata: v.auditMetadata || {},
+              })),
+            });
+          }
+
+          return uploadRec;
+        });
+
+        processedUploads.push({
+          upload: createdUpload,
+          votesExtracted: parsedResult.votes.length,
+        });
+
+        const flagged = parsedResult.votes.filter(
+          (v) => v.status === 'NEEDS_ADJUDICATION' || v.status === 'OVERVOTE'
+        );
+        if (flagged.length > 0) {
+          newlyFlaggedVotes.push({
+            filename: file.originalname,
+            uploadId: createdUpload.id,
+            flaggedCount: flagged.length,
+          });
+        }
+      } catch (err) {
+        // Handle race-condition P2002 duplicate constraint cleanly
+        if (err.code === 'P2002') {
+          if (fs.existsSync(storedPath)) fs.unlinkSync(storedPath);
+          rejectedDuplicates.push({
+            filename: file.originalname,
+            sha256Hash,
+            reason: 'Duplicate ballot file detected (unique SHA-256 constraint enforced).',
+          });
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    if (processedUploads.length === 0 && rejectedDuplicates.length > 0) {
+      const err = new Error(rejectedDuplicates[0].reason);
+      err.statusCode = 409;
+      err.code = 'DUPLICATE_BALLOT_FILE';
+      err.details = rejectedDuplicates;
+      throw err;
+    }
+
+    if (adminUser && processedUploads.length > 0) {
+      await AuditService.log({
+        userId: adminUser.id,
+        username: adminUser.username,
+        email: adminUser.email,
+        fullName: adminUser.fullName,
+        action: 'BALLOT_BATCH_UPLOAD',
+        details: {
+          ballotElectionId: eId,
+          uploadedFiles: processedUploads.map((p) => p.upload.originalFilename),
+          rejectedDuplicatesCount: rejectedDuplicates.length,
+        },
+      });
+    }
+
+    const details = await this.getElectionDetails(eId);
+    return {
+      processedUploads,
+      rejectedDuplicates,
+      newlyFlaggedVotes,
+      ...details,
+    };
+  }
+
+  static async adjudicateVote(electionId, voteId, payload, adminUser = null) {
+    const eId = parseInt(electionId, 10);
+    const vId = parseInt(voteId, 10);
+    const { action, partyId, notes } = payload || {};
+
+    if (isNaN(eId) || isNaN(vId)) {
+      const err = new Error('Invalid election or vote ID.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const vote = await prisma.ballotVote.findFirst({
+      where: { id: vId, ballotElectionId: eId },
+    });
+
+    if (!vote) {
+      const err = new Error('Ballot vote record not found for this election.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    let newStatus;
+    let resolvedPartyId = null;
+
+    if (action === 'ASSIGN_PARTY' || (partyId && !action)) {
+      const pId = parseInt(partyId, 10);
+      const party = await prisma.ballotParty.findFirst({
+        where: { id: pId, ballotElectionId: eId },
+      });
+      if (!party) {
+        const err = new Error('Selected party does not belong to this election.');
+        err.statusCode = 400;
+        throw err;
+      }
+      newStatus = 'ADJUDICATED_VALID';
+      resolvedPartyId = party.id;
+    } else if (action === 'UNDERVOTE') {
+      newStatus = 'UNDERVOTE';
+      resolvedPartyId = null;
+    } else if (action === 'OVERVOTE') {
+      newStatus = 'OVERVOTE';
+      resolvedPartyId = null;
+    } else {
+      const err = new Error('Invalid adjudication action. Use ASSIGN_PARTY, UNDERVOTE, or OVERVOTE.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const existingMeta =
+      vote.auditMetadata && typeof vote.auditMetadata === 'object' ? vote.auditMetadata : {};
+    const auditEntry = {
+      adjudicatedBy: adminUser?.username || adminUser?.email || 'Administrator',
+      adjudicatedById: adminUser?.id || null,
+      adjudicatedAt: new Date().toISOString(),
+      previousStatus: vote.status,
+      previousPartyId: vote.partyId,
+      newStatus,
+      newPartyId: resolvedPartyId,
+      notes: notes || null,
+    };
+
+    const history = Array.isArray(existingMeta.adjudicationHistory)
+      ? [...existingMeta.adjudicationHistory, auditEntry]
+      : [auditEntry];
+
+    await prisma.ballotVote.update({
+      where: { id: vId },
+      data: {
+        partyId: resolvedPartyId,
+        status: newStatus,
+        extractionMethod: 'MANUAL_ADJUDICATION',
+        auditMetadata: {
+          ...existingMeta,
+          ...auditEntry,
+          adjudicationHistory: history,
+        },
+      },
+    });
+
+    if (adminUser) {
+      await AuditService.log({
+        userId: adminUser.id,
+        username: adminUser.username,
+        email: adminUser.email,
+        fullName: adminUser.fullName,
+        action: 'BALLOT_ADJUDICATED',
+        details: {
+          ballotElectionId: eId,
+          voteId: vId,
+          previousStatus: vote.status,
+          newStatus,
+          partyId: resolvedPartyId,
+        },
+      });
+    }
+
+    return this.getElectionDetails(eId);
+  }
+
+  static async deleteUpload(electionId, uploadId) {
+    const eId = parseInt(electionId, 10);
+    const uId = parseInt(uploadId, 10);
+
+    const upload = await prisma.ballotUpload.findFirst({
+      where: { id: uId, ballotElectionId: eId },
+    });
+    if (!upload) {
+      const err = new Error('Ballot upload not found for this election.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const filePath = path.join(UPLOADS_ROOT, String(eId), upload.storedFilename);
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+
+    await prisma.ballotUpload.delete({ where: { id: uId } });
+    return this.getElectionDetails(eId);
+  }
+
+  static async getUploadFile(electionId, uploadId) {
+    const eId = parseInt(electionId, 10);
+    const uId = parseInt(uploadId, 10);
+
+    const upload = await prisma.ballotUpload.findFirst({
+      where: { id: uId, ballotElectionId: eId },
+    });
+    if (!upload) {
+      const err = new Error('Ballot upload not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const filePath = path.join(UPLOADS_ROOT, String(eId), upload.storedFilename);
+    if (!fs.existsSync(filePath)) {
+      const err = new Error('Stored ballot file could not be located on disk.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    return {
+      filePath,
+      mimeType: upload.mimeType,
+      originalFilename: upload.originalFilename,
+    };
+  }
+
+  static async exportTallyReport(electionId, format = 'csv') {
+    const details = await this.getElectionDetails(electionId);
+    const { election, summary, partyTally, uploads } = details;
+    const fmt = String(format || 'csv').toLowerCase();
+
+    if (fmt === 'csv') {
+      const lines = [
+        `"OFFICIAL ELECTION TALLY REPORT"`,
+        `"Election Title","${election.title.replace(/"/g, '""')}"`,
+        `"Election Code","${election.electionCode}"`,
+        `"Jurisdiction","${election.country} > ${election.stateRegion} > ${election.district}"`,
+        `"Generated At","${new Date().toISOString()}"`,
+        `"Status","${summary.isOfficial ? 'OFFICIAL FINAL TALLY' : 'UNOFFICIAL (PENDING ADJUDICATION)'}"`,
+        ``,
+        `"SUMMARY METRICS","COUNT"`,
+        `"Total Ballots Cast",${summary.totalBallotsCast}`,
+        `"Valid Counted Votes",${summary.validVotes}`,
+        `"Undervotes (Blank)",${summary.undervotes}`,
+        `"Overvotes (Invalid)",${summary.overvotes}`,
+        `"Pending Adjudication",${summary.pendingAdjudication}`,
+        ``,
+        `"Rank","Party Name","Short Code","Candidate","Votes","Percentage of Valid Votes"`,
+      ];
+
+      partyTally.forEach((p, idx) => {
+        lines.push(
+          `${idx + 1},"${p.name.replace(/"/g, '""')}","${p.shortCode || ''}","${(p.candidateName || '').replace(/"/g, '""')}",${p.votes},${p.percentage.toFixed(2)}%`
+        );
+      });
+
+      lines.push('');
+      lines.push('"UPLOADED BALLOT BATCH MANIFEST (SHA-256 VERIFIED)"');
+      lines.push('"Upload ID","Filename","Format","Ballots","Status","SHA-256 Hash","Uploaded At"');
+      uploads.forEach((u) => {
+        lines.push(
+          `${u.id},"${u.originalFilename.replace(/"/g, '""')}","${u.fileFormat}",${u.ballotsExtracted},"${u.aggregateStatus}","${u.sha256Hash}","${new Date(u.uploadedAt).toISOString()}"`
+        );
+      });
+
+      return {
+        contentType: 'text/csv; charset=utf-8',
+        filename: `${election.electionCode}_official_tally.csv`,
+        buffer: Buffer.from(lines.join('\n'), 'utf8'),
+      };
+    }
+
+    if (fmt === 'pdf') {
+      const doc = new PDFDocument({ margin: 45, size: 'A4' });
+      const chunks = [];
+      doc.on('data', (c) => chunks.push(c));
+
+      const buffer = await new Promise((resolve, reject) => {
+        doc.on('end', () => resolve(Buffer.concat(chunks)));
+        doc.on('error', reject);
+
+        // Header Banner
+        doc.rect(45, 40, 505, 86).fill('#0f172a');
+        doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(17).text('OFFICIAL ELECTION TABULATION REPORT', 62, 54);
+        doc.font('Helvetica').fontSize(10.5).fillColor('#e2e8f0').text(election.title, 62, 77);
+        doc
+          .font('Helvetica')
+          .fontSize(9.5)
+          .fillColor('#94a3b8')
+          .text(
+            `${election.country}  >  ${election.stateRegion}  >  ${election.district}   •   Code: ${election.electionCode}`,
+            62,
+            95
+          );
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(9)
+          .fillColor(summary.isOfficial ? '#34d399' : '#fbbf24')
+          .text(
+            summary.isOfficial
+              ? 'STATUS: OFFICIAL TALLY (ALL BALLOTS ADJUDICATED)'
+              : `STATUS: UNOFFICIAL TALLY (${summary.pendingAdjudication} BALLOTS PENDING ADJUDICATION)`,
+            62,
+            110
+          );
+
+        let y = 144;
+        // KPI Summary Row
+        const kpis = [
+          { label: 'BALLOTS CAST', value: String(summary.totalBallotsCast) },
+          { label: 'VALID VOTES', value: String(summary.validVotes) },
+          { label: 'UNDERVOTES', value: String(summary.undervotes) },
+          { label: 'OVERVOTES', value: String(summary.overvotes) },
+          { label: 'PENDING REVIEW', value: String(summary.pendingAdjudication) },
+        ];
+        const cardW = 95;
+        kpis.forEach((k, idx) => {
+          const x = 45 + idx * (cardW + 7.5);
+          doc.rect(x, y, cardW, 50).lineWidth(1).fillAndStroke('#f8fafc', '#e2e8f0');
+          doc.fillColor('#64748b').font('Helvetica-Bold').fontSize(7.5).text(k.label, x + 8, y + 10, { width: cardW - 16 });
+          doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(15).text(k.value, x + 8, y + 24);
+        });
+        y += 68;
+
+        // Party Tally Table
+        doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(12).text('Official Party Tally Breakdown', 45, y);
+        y += 18;
+
+        doc.rect(45, y, 505, 24).fill('#f1f5f9');
+        doc.fillColor('#334155').font('Helvetica-Bold').fontSize(8.5);
+        doc.text('#', 54, y + 8);
+        doc.text('PARTY / CANDIDATE', 78, y + 8);
+        doc.text('CODE', 300, y + 8);
+        doc.text('VOTES', 395, y + 8, { width: 55, align: 'right' });
+        doc.text('SHARE (%)', 460, y + 8, { width: 80, align: 'right' });
+        y += 24;
+
+        partyTally.forEach((p, idx) => {
+          if (y > 720) {
+            doc.addPage();
+            y = 50;
+          }
+          const isLeader = summary.leadingPartyId === p.partyId;
+          doc.rect(45, y, 505, 34).fillAndStroke(isLeader ? '#eef2ff' : '#ffffff', '#e2e8f0');
+          doc.rect(45, y, 4, 34).fill(p.colorHex || '#4f46e5');
+
+          doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(10).text(`${idx + 1}`, 54, y + 11);
+          doc.text(isLeader ? `${p.name} ★` : p.name, 78, y + 7, { width: 215, ellipsis: true });
+          if (p.candidateName) {
+            doc.fillColor('#64748b').font('Helvetica').fontSize(8).text(p.candidateName, 78, y + 20, { width: 215, ellipsis: true });
+          }
+
+          doc.fillColor('#334155').font('Helvetica-Bold').fontSize(9.5).text(p.shortCode || '—', 300, y + 11);
+          doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(10.5).text(String(p.votes), 395, y + 11, { width: 55, align: 'right' });
+          doc.fillColor('#0f172a').font('Helvetica').fontSize(10).text(`${p.percentage.toFixed(2)}%`, 460, y + 11, { width: 80, align: 'right' });
+
+          y += 34;
+        });
+
+        // SHA-256 Batch Manifest
+        y += 22;
+        if (y > 680) {
+          doc.addPage();
+          y = 50;
+        }
+        doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(11).text(`SHA-256 Ballot Batch Integrity Manifest (${uploads.length} files)`, 45, y);
+        y += 16;
+
+        uploads.slice(0, 25).forEach((u) => {
+          if (y > 750) {
+            doc.addPage();
+            y = 50;
+          }
+          doc.fillColor('#334155').font('Helvetica-Bold').fontSize(8.5).text(`${u.originalFilename} (${u.fileFormat.toUpperCase()})`, 45, y);
+          doc
+            .fillColor('#64748b')
+            .font('Helvetica')
+            .fontSize(8)
+            .text(`SHA-256: ${u.sha256Hash}  •  Ballots: ${u.ballotsExtracted}  •  Status: ${u.aggregateStatus}`, 45, y + 11);
+          y += 26;
+        });
+
+        doc
+          .font('Helvetica')
+          .fontSize(8)
+          .fillColor('#94a3b8')
+          .text(`Generated ${new Date().toISOString()} • LimeSurvey Ballot Tabulation Engine`, 45, 785, {
+            align: 'center',
+            width: 505,
+          });
+
+        doc.end();
+      });
+
+      return {
+        contentType: 'application/pdf',
+        filename: `${election.electionCode}_official_tally.pdf`,
+        buffer,
+      };
+    }
+
+    const err = new Error('Unsupported export format. Use csv or pdf.');
+    err.statusCode = 400;
+    throw err;
+  }
+}

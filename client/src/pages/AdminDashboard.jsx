@@ -6,14 +6,22 @@ import { useAuth } from '../context/AuthContext.jsx';
 export const AdminDashboard = () => {
   const { user } = useAuth();
   const [surveys, setSurveys] = useState([]);
+  const [ballots, setBallots] = useState([]);
+  const [dashboardTab, setDashboardTab] = useState('surveys'); // 'surveys' | 'ballots'
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const fetchAdminData = async () => {
       try {
-        const res = await apiClient.get('/surveys');
-        if (res.success) {
-          setSurveys(res.data.surveys || []);
+        const [surveysRes, ballotsRes] = await Promise.all([
+          apiClient.get('/surveys'),
+          apiClient.get('/ballots').catch(() => ({ success: false })),
+        ]);
+        if (surveysRes.success) {
+          setSurveys(surveysRes.data.surveys || []);
+        }
+        if (ballotsRes.success) {
+          setBallots(ballotsRes.data.elections || []);
         }
       } catch (err) {
         console.error('Error fetching admin dashboard data:', err);
@@ -56,6 +64,18 @@ export const AdminDashboard = () => {
           </Link>
           <Link to="/admin/surveys/new" className="ls-btn ls-btn-primary" style={{ borderRadius: '9999px' }}>
             <i className="ri-add-line" /> Create New Survey
+          </Link>
+          <Link
+            to="/admin/ballots/new"
+            className="ls-btn ls-btn-primary"
+            style={{
+              borderRadius: '9999px',
+              backgroundColor: '#6d28d9',
+              borderColor: '#6d28d9',
+              color: '#ffffff',
+            }}
+          >
+            <i className="ri-inbox-archive-line" /> Create Ballot Voting
           </Link>
         </div>
       </div>
@@ -351,7 +371,7 @@ export const AdminDashboard = () => {
         </div>
       </div>
 
-      {/* Recent Surveys Section (Pulled immediately beneath KPI cards) */}
+      {/* Recent Surveys / Ballot Elections Section */}
       <div className="ls-card" style={{ padding: 0, overflow: 'hidden' }}>
         <div
           style={{
@@ -364,16 +384,66 @@ export const AdminDashboard = () => {
             borderBottom: '1px solid var(--ls-color-g-300)',
           }}
         >
-          <div>
-            <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--ls-color-g-900)', margin: 0 }}>
-              Recent Surveys
-            </h2>
-            <p style={{ fontSize: '13px', color: 'var(--ls-color-g-600)', marginTop: '2px', margin: 0 }}>
-              Latest questionnaires and live submission activity
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+            <div>
+              <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--ls-color-g-900)', margin: 0 }}>
+                {dashboardTab === 'surveys' ? 'Recent Surveys' : 'Ballot Elections'}
+              </h2>
+              <p style={{ fontSize: '13px', color: 'var(--ls-color-g-600)', marginTop: '2px', margin: 0 }}>
+                {dashboardTab === 'surveys'
+                  ? 'Latest questionnaires and live submission activity'
+                  : 'VxAdmin-style jurisdictional elections & ballot tabulation'}
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: 'inline-flex',
+                backgroundColor: '#f1f5f9',
+                padding: '3px',
+                borderRadius: '9999px',
+                gap: '4px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setDashboardTab('surveys')}
+                className="ls-btn ls-btn-sm"
+                style={{
+                  border: 'none',
+                  borderRadius: '9999px',
+                  backgroundColor: dashboardTab === 'surveys' ? '#ffffff' : 'transparent',
+                  color: dashboardTab === 'surveys' ? '#0f172a' : '#64748b',
+                  boxShadow: dashboardTab === 'surveys' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
+                  fontWeight: 600,
+                }}
+              >
+                Surveys ({surveys.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDashboardTab('ballots')}
+                className="ls-btn ls-btn-sm"
+                style={{
+                  border: 'none',
+                  borderRadius: '9999px',
+                  backgroundColor: dashboardTab === 'ballots' ? '#ffffff' : 'transparent',
+                  color: dashboardTab === 'ballots' ? '#6d28d9' : '#64748b',
+                  boxShadow: dashboardTab === 'ballots' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
+                  fontWeight: 600,
+                }}
+              >
+                Ballot Elections ({ballots.length})
+              </button>
+            </div>
           </div>
-          <Link to="/admin/surveys" className="ls-btn ls-btn-outline ls-btn-sm">
-            View All ({surveys.length}) <i className="ri-arrow-right-line" style={{ marginLeft: '4px' }} />
+
+          <Link
+            to={dashboardTab === 'surveys' ? '/admin/surveys' : '/admin/ballots'}
+            className="ls-btn ls-btn-outline ls-btn-sm"
+            style={{ borderRadius: '9999px' }}
+          >
+            View All ({dashboardTab === 'surveys' ? surveys.length : ballots.length}) <i className="ri-arrow-right-line" style={{ marginLeft: '4px' }} />
           </Link>
         </div>
 
@@ -383,6 +453,84 @@ export const AdminDashboard = () => {
             <div className="ls-skeleton" style={{ width: '100%', marginBottom: '14px' }} />
             <div className="ls-skeleton" style={{ width: '100%' }} />
           </div>
+        ) : dashboardTab === 'ballots' ? (
+          ballots.length === 0 ? (
+            <div className="ls-empty-state">
+              <i className="ri-inbox-archive-line ls-empty-icon" />
+              <h3>No ballot elections configured yet</h3>
+              <p style={{ margin: '8px 0 16px 0' }}>
+                Set up a country/state/district election, lock parties, and tabulate .csv, .png, or .pdf ballots.
+              </p>
+              <Link
+                to="/admin/ballots/new"
+                className="ls-btn ls-btn-primary"
+                style={{ borderRadius: '9999px', backgroundColor: '#6d28d9', borderColor: '#6d28d9' }}
+              >
+                <i className="ri-inbox-archive-line" /> Create Ballot Voting
+              </Link>
+            </div>
+          ) : (
+            <div className="ls-table-container" style={{ border: 'none', borderRadius: 0 }}>
+              <table className="ls-table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Election Title &amp; Jurisdiction</th>
+                    <th style={{ textAlign: 'center' }}>Parties</th>
+                    <th style={{ textAlign: 'center' }}>Ballots</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ballots.slice(0, 6).map((b) => {
+                    const pending = b.summary?.pendingAdjudication || 0;
+                    return (
+                      <tr key={b.id}>
+                        <td>
+                          <span className="ls-mono-chip" style={{ fontSize: '11px' }}>{b.electionCode}</span>
+                        </td>
+                        <td>
+                          <Link to={`/admin/ballots/${b.id}`} style={{ fontWeight: 600, color: '#0f172a' }}>
+                            {b.title}
+                          </Link>
+                          <div style={{ fontSize: '12px', color: '#64748b' }}>
+                            {b.country} &rsaquo; {b.stateRegion} &rsaquo; {b.district}
+                          </div>
+                        </td>
+                        <td style={{ textAlign: 'center' }}>{b.parties?.length || 0}</td>
+                        <td style={{ textAlign: 'center', fontWeight: 600 }}>{b.summary?.ballotsCast || 0}</td>
+                        <td>
+                          {pending > 0 ? (
+                            <span
+                              className="ls-badge"
+                              style={{ backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d', textTransform: 'none' }}
+                            >
+                              {pending} Adjudication Pending
+                            </span>
+                          ) : (
+                            <span className="ls-badge ls-badge-success" style={{ textTransform: 'none' }}>
+                              {(b.summary?.ballotsCast || 0) > 0 ? 'Tabulated' : 'Ready for Upload'}
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', gap: '6px' }}>
+                            <Link to={`/admin/ballots/${b.id}`} className="ls-btn ls-btn-outline ls-btn-sm">
+                              <i className="ri-upload-cloud-2-line" /> Manage
+                            </Link>
+                            <Link to={`/admin/ballots/${b.id}/results`} className="ls-btn ls-btn-outline ls-btn-sm">
+                              <i className="ri-bar-chart-2-line" /> Tallies
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
         ) : surveys.length === 0 ? (
           <div className="ls-empty-state">
             <i className="ri-folder-open-line ls-empty-icon" />

@@ -78,6 +78,12 @@ export const Navbar = () => {
                 <span>Surveys</span>
               </NavLink>
               <NavLink
+                to="/admin/ballots"
+                className={({ isActive }) => `ls-navbar-link ${isActive ? 'active' : ''}`}
+              >
+                <span>Ballots</span>
+              </NavLink>
+              <NavLink
                 to="/admin/audit-logs"
                 className={({ isActive }) => `ls-navbar-link ${isActive ? 'active' : ''}`}
               >

@@ -13,3 +13,5 @@ playwright-report/
 test-results/
 legacy/tmp/
 legacy/vendor/
+server/uploads/
+*.traineddata

@@ -6,6 +6,8 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { AdminDashboard } from './pages/AdminDashboard.jsx';
 import { AuditLogs } from './pages/AuditLogs.jsx';
+import { BallotList } from './pages/BallotList.jsx';
+import { BallotWorkspace } from './pages/BallotWorkspace.jsx';
 import { LandingPage } from './pages/LandingPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { ResultsStats } from './pages/ResultsStats.jsx';
@@ -84,6 +86,40 @@ export const App = () => {
                   element={
                     <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
                       <ResultsStats />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Admin Ballot Voting & Tabulation Routes */}
+                <Route
+                  path="/admin/ballots"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
+                      <BallotList />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/ballots/new"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
+                      <BallotWorkspace />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/ballots/:id"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
+                      <BallotWorkspace />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/ballots/:id/results"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
+                      <BallotWorkspace initialTab="results" />
                     </ProtectedRoute>
                   }
                 />
