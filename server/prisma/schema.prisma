@@ -24,8 +24,9 @@ model User {
   deletedAt       DateTime? @map("deleted_at")
 
   // Relationships
-  surveys         Survey[]   @relation("SurveyOwner")
+  surveys         Survey[]         @relation("SurveyOwner")
   auditLogs       AuditLog[]
+  ballotElections BallotElection[] @relation("BallotElectionCreator")
 
   @@map("users")
   @@index([role])
@@ -230,4 +231,96 @@ model AuditLog {
   @@index([userId])
   @@index([action])
   @@index([timestamp])
+}
+
+// ==========================================
+// Ballot Voting & Tabulation Module (VxAdmin-style)
+// ==========================================
+model BallotElection {
+  id                   Int            @id @default(autoincrement())
+  title                String         @db.VarChar(255)
+  electionDate         DateTime?      @map("election_date")
+  country              String         @db.VarChar(128)
+  stateRegion          String         @map("state_region") @db.VarChar(128)
+  district             String         @db.VarChar(192)
+  electionCode         String         @unique @map("election_code") @db.VarChar(64)
+  maxSelections        Int            @default(1) @map("max_selections")
+  zeroKnowledgeEnabled Boolean        @default(false) @map("zero_knowledge_enabled")
+  status               String         @default("READY_FOR_UPLOAD") @db.VarChar(32) // "DRAFT" | "READY_FOR_UPLOAD" | "CLOSED"
+  createdBy            Int?           @map("created_by")
+  createdAt            DateTime       @default(now()) @map("created_at")
+
+  // Relationships
+  creator              User?          @relation("BallotElectionCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  parties              BallotParty[]
+  uploads              BallotUpload[]
+  votes                BallotVote[]
+
+  @@map("ballot_elections")
+  @@index([createdBy])
+  @@index([status])
+  @@index([country, stateRegion])
+}
+
+model BallotParty {
+  id               Int            @id @default(autoincrement())
+  ballotElectionId Int            @map("ballot_election_id")
+  name             String         @db.VarChar(192)
+  shortCode        String?        @map("short_code") @db.VarChar(32)
+  candidateName    String?        @map("candidate_name") @db.VarChar(192)
+  colorHex         String?        @map("color_hex") @db.VarChar(16)
+  displayOrder     Int            @default(0) @map("display_order")
+
+  // Relationships
+  election         BallotElection @relation(fields: [ballotElectionId], references: [id], onDelete: Cascade)
+  votes            BallotVote[]
+
+  @@map("ballot_parties")
+  @@index([ballotElectionId])
+  @@index([displayOrder])
+}
+
+model BallotUpload {
+  id               Int            @id @default(autoincrement())
+  ballotElectionId Int            @map("ballot_election_id")
+  originalFilename String         @map("original_filename") @db.VarChar(255)
+  storedFilename   String         @map("stored_filename") @db.VarChar(255)
+  fileFormat       String         @map("file_format") @db.VarChar(16) // "csv" | "png" | "pdf"
+  mimeType         String         @map("mime_type") @db.VarChar(128)
+  fileSize         Int            @map("file_size")
+  sha256Hash       String         @map("sha256_hash") @db.VarChar(64)
+  rawExtractedText String?        @map("raw_extracted_text") @db.Text
+  uploadedAt       DateTime       @default(now()) @map("uploaded_at")
+
+  // Relationships
+  election         BallotElection @relation(fields: [ballotElectionId], references: [id], onDelete: Cascade)
+  votes            BallotVote[]
+
+  @@map("ballot_uploads")
+  @@unique([ballotElectionId, sha256Hash])
+  @@index([ballotElectionId])
+}
+
+model BallotVote {
+  id               Int            @id @default(autoincrement())
+  ballotElectionId Int            @map("ballot_election_id")
+  ballotUploadId   Int            @map("ballot_upload_id")
+  rowIndex         Int            @default(1) @map("row_index")
+  partyId          Int?           @map("party_id")
+  status           String         @db.VarChar(32) // "COUNTED" | "ADJUDICATED_VALID" | "UNDERVOTE" | "OVERVOTE" | "NEEDS_ADJUDICATION"
+  extractionMethod String         @map("extraction_method") @db.VarChar(32) // "CSV" | "PDF_TEXT" | "OCR" | "MANUAL_ADJUDICATION"
+  confidenceScore  Decimal?       @map("confidence_score") @db.Decimal(5, 2)
+  auditMetadata    Json           @default("{}") @map("audit_metadata")
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  // Relationships
+  election         BallotElection @relation(fields: [ballotElectionId], references: [id], onDelete: Cascade)
+  upload           BallotUpload   @relation(fields: [ballotUploadId], references: [id], onDelete: Cascade)
+  party            BallotParty?   @relation(fields: [partyId], references: [id], onDelete: SetNull)
+
+  @@map("ballot_votes")
+  @@index([ballotElectionId])
+  @@index([ballotUploadId])
+  @@index([partyId])
+  @@index([status])
 }
