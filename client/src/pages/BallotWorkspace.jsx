@@ -622,12 +622,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                         alt={p.name || `Party ${idx + 1} logo`}
                         style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                       />
-                    ) : (
-                      <i
-                        className="ri-palette-line"
-                        style={{ color: '#ffffff', fontSize: '15px', textShadow: '0 1px 2px rgba(0,0,0,0.35)' }}
-                      />
-                    )}
+                    ) : null}
                   </button>
                   <input
                     type="text"

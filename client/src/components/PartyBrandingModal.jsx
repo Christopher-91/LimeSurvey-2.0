@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const PRESET_PARTY_COLORS = [
   { name: 'Cobalt Blue', hex: '#2563eb' },
@@ -63,12 +64,16 @@ export const PartyBrandingModal = ({
     reader.readAsDataURL(file);
   };
 
-  return (
+  return createPortal(
     <div
       className="ls-modal-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="party-branding-title"
+      style={{
+        backgroundColor: 'rgba(15, 23, 42, 0.28)',
+        backdropFilter: 'blur(3px)',
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -339,6 +344,7 @@ export const PartyBrandingModal = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
