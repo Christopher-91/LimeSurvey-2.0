@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
 import { AdjudicationModal } from '../components/AdjudicationModal.jsx';
+import { JurisdictionEmblemBanner } from '../components/JurisdictionEmblemBanner.jsx';
 import { JurisdictionSelector } from '../components/JurisdictionSelector.jsx';
 import { PartyBrandingModal } from '../components/PartyBrandingModal.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -678,7 +679,12 @@ export const BallotWorkspace = ({ initialTab = null }) => {
       {/* STEP 2: REVIEW, LOCK & DOWNLOAD TEMPLATES                           */}
       {/* =================================================================== */}
       {step === 2 && (
-        <div className="ls-card">
+        <>
+          <JurisdictionEmblemBanner
+            country={isLocked ? election?.country : country}
+            style={{ marginBottom: '20px' }}
+          />
+          <div className="ls-card">
           <div className="ls-card-header">
             <div>
               <h2 className="ls-card-title">Election Definition Summary</h2>
@@ -841,7 +847,8 @@ export const BallotWorkspace = ({ initialTab = null }) => {
               </button>
             </div>
           )}
-        </div>
+          </div>
+        </>
       )}
 
       {/* =================================================================== */}
@@ -891,6 +898,8 @@ export const BallotWorkspace = ({ initialTab = null }) => {
               View Live Tallies ({summary.totalBallotsCast}) &rarr;
             </button>
           </div>
+
+          <JurisdictionEmblemBanner country={election?.country || country} />
 
           {step3SubTab === 'upload' && (
             <div className="ls-card">
@@ -1128,6 +1137,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
       {/* =================================================================== */}
       {step === 4 && isLocked && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <JurisdictionEmblemBanner country={election?.country || country} />
           {summary.pendingAdjudication > 0 && (
             <div
               role="alert"
