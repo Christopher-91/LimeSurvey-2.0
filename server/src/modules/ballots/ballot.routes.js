@@ -30,6 +30,7 @@ router.get('/jurisdictions', ...adminOnly, BallotController.getJurisdictions);
 router.post('/', ...adminOnly, BallotController.create);
 router.get('/', ...adminOnly, BallotController.list);
 router.get('/:id', ...adminOnly, BallotController.getDetails);
+router.delete('/:id', ...adminOnly, BallotController.deleteElection);
 router.get('/:id/template', ...adminOnly, BallotController.downloadTemplate);
 router.post('/:id/upload', ...adminOnly, upload.array('ballots', 25), BallotController.uploadBallots);
 router.patch('/:id/votes/:voteId/adjudicate', ...adminOnly, BallotController.adjudicateVote);

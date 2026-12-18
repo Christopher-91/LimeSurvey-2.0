@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
 import { useToast } from '../context/ToastContext.jsx';
@@ -8,6 +9,8 @@ export const BallotList = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'pending' | 'zkp'
+  const [electionToDelete, setElectionToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -25,6 +28,33 @@ export const BallotList = () => {
     };
     loadElections();
   }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && electionToDelete && !isDeleting) {
+        setElectionToDelete(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [electionToDelete, isDeleting]);
+
+  const handleConfirmDelete = async () => {
+    if (!electionToDelete || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const res = await apiClient.delete(`/ballots/${electionToDelete.id}`);
+      if (res.success) {
+        setElections((prev) => prev.filter((item) => item.id !== electionToDelete.id));
+        showToast(`Deleted election "${electionToDelete.title}"`, 'success');
+        setElectionToDelete(null);
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to delete ballot election.', 'error');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const filtered = elections.filter((el) => {
     const q = search.toLowerCase();
@@ -272,6 +302,21 @@ export const BallotList = () => {
                         >
                           <i className="ri-bar-chart-2-line" /> Tallies
                         </Link>
+                        <button
+                          type="button"
+                          className="ls-btn ls-btn-outline ls-btn-sm"
+                          onClick={() => setElectionToDelete(el)}
+                          aria-label={`Delete election ${el.title}`}
+                          title="Delete election"
+                          style={{
+                            borderRadius: '9999px',
+                            color: '#dc2626',
+                            borderColor: '#fecaca',
+                            padding: '0 10px',
+                          }}
+                        >
+                          <i className="ri-delete-bin-line" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -281,6 +326,123 @@ export const BallotList = () => {
           </table>
         </div>
       )}
+
+      {electionToDelete &&
+        createPortal(
+          <div
+            className="ls-modal-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-election-title"
+            style={{
+              backgroundColor: 'rgba(15, 23, 42, 0.28)',
+              backdropFilter: 'blur(3px)',
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isDeleting) {
+                setElectionToDelete(null);
+              }
+            }}
+          >
+            <div className="ls-modal" style={{ maxWidth: '480px', width: '94vw' }}>
+              <div className="ls-modal-header">
+                <h3 id="delete-election-title" className="ls-modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <i className="ri-delete-bin-line" style={{ color: '#dc2626' }} />
+                  <span>Delete Ballot Election</span>
+                </h3>
+                <button
+                  type="button"
+                  className="ls-modal-close"
+                  onClick={() => !isDeleting && setElectionToDelete(null)}
+                  aria-label="Close modal"
+                >
+                  <i className="ri-close-line" />
+                </button>
+              </div>
+
+              <div className="ls-modal-body">
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: '10px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    marginBottom: '14px',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: '15px', color: '#0f172a', marginBottom: '4px' }}>
+                    {electionToDelete.title}
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '10px' }}>
+                    {electionToDelete.country} &rsaquo; {electionToDelete.stateRegion} &rsaquo; {electionToDelete.district}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '12px', color: '#64748b' }}>
+                    <span className="ls-mono-chip" style={{ fontSize: '11px' }}>
+                      {electionToDelete.electionCode}
+                    </span>
+                    <span>&bull;</span>
+                    <span>
+                      <strong>{electionToDelete.summary?.uploadsCount || 0}</strong> Uploads
+                    </span>
+                    <span>&bull;</span>
+                    <span>
+                      <strong>{electionToDelete.summary?.ballotsCast || 0}</strong> Ballots
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    borderRadius: '10px',
+                    padding: '10px 14px',
+                    fontSize: '13px',
+                    color: '#991b1b',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '8px',
+                  }}
+                >
+                  <i className="ri-error-warning-line" style={{ fontSize: '16px', marginTop: '1px', flexShrink: 0 }} />
+                  <span>
+                    This permanently deletes the election, all competing party records, uploaded ballot files, and tabulated votes. This action cannot be undone.
+                  </span>
+                </div>
+              </div>
+
+              <div className="ls-modal-footer">
+                <button
+                  type="button"
+                  className="ls-btn ls-btn-outline ls-btn-sm"
+                  onClick={() => setElectionToDelete(null)}
+                  disabled={isDeleting}
+                  style={{ borderRadius: '9999px' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="ls-btn ls-btn-danger ls-btn-sm"
+                  onClick={handleConfirmDelete}
+                  disabled={isDeleting}
+                  style={{ borderRadius: '9999px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  {isDeleting ? (
+                    <>
+                      <i className="ri-loader-4-line ri-spin" /> Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <i className="ri-delete-bin-line" /> Delete Election
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

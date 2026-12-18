@@ -49,6 +49,18 @@ export class BallotController {
     }
   }
 
+  static async deleteElection(req, res, next) {
+    try {
+      const data = await BallotService.deleteElection(req.params.id, req.user);
+      res.status(200).json({
+        success: true,
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async downloadTemplate(req, res, next) {
     try {
       const format = req.query.format || 'csv';

@@ -282,6 +282,19 @@ describe('Ballot Voting & Tabulation Module (VxAdmin-style)', () => {
       expect(pngRes.status).toBe(201);
       expect(pngRes.body.data.processedUploads).toHaveLength(1);
       expect(pngRes.body.data.summary.pendingAdjudication).toBeGreaterThanOrEqual(2);
+
+      // Delete the election via HTTP DELETE endpoint and confirm 404 afterwards
+      const delRes = await request(app)
+        .delete(`/api/v1/ballots/${electionId}`)
+        .set('Authorization', authHeader);
+      expect(delRes.status).toBe(200);
+      expect(delRes.body.success).toBe(true);
+      expect(delRes.body.data.deletedId).toBe(electionId);
+
+      const verifyGoneRes = await request(app)
+        .get(`/api/v1/ballots/${electionId}`)
+        .set('Authorization', authHeader);
+      expect(verifyGoneRes.status).toBe(404);
     } finally {
       await prisma.user.delete({ where: { id: admin.id } }).catch(() => {});
     }

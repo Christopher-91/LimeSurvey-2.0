@@ -823,6 +823,52 @@ export class BallotService {
     return this.getElectionDetails(eId);
   }
 
+  static async deleteElection(electionId, adminUser = null) {
+    const eId = parseInt(electionId, 10);
+    if (Number.isNaN(eId)) {
+      const err = new Error('Invalid ballot election ID.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const existing = await prisma.ballotElection.findUnique({
+      where: { id: eId },
+    });
+    if (!existing) {
+      const err = new Error('Ballot election not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const electionUploadDir = path.join(UPLOADS_ROOT, String(eId));
+    if (fs.existsSync(electionUploadDir)) {
+      fs.rmSync(electionUploadDir, { recursive: true, force: true });
+    }
+
+    await prisma.ballotElection.delete({ where: { id: eId } });
+
+    if (adminUser) {
+      await AuditService.log({
+        userId: adminUser.id,
+        username: adminUser.username,
+        email: adminUser.email,
+        fullName: adminUser.fullName,
+        action: 'BALLOT_ELECTION_DELETED',
+        details: {
+          ballotElectionId: eId,
+          title: existing.title,
+          electionCode: existing.electionCode,
+        },
+      });
+    }
+
+    return {
+      deletedId: eId,
+      title: existing.title,
+      electionCode: existing.electionCode,
+    };
+  }
+
   static async getUploadFile(electionId, uploadId) {
     const eId = parseInt(electionId, 10);
     const uId = parseInt(uploadId, 10);
