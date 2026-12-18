@@ -269,6 +269,7 @@ model BallotParty {
   shortCode        String?        @map("short_code") @db.VarChar(32)
   candidateName    String?        @map("candidate_name") @db.VarChar(192)
   colorHex         String?        @map("color_hex") @db.VarChar(16)
+  logoUrl          String?        @map("logo_url") @db.Text
   displayOrder     Int            @default(0) @map("display_order")
 
   // Relationships

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
 import { AdjudicationModal } from '../components/AdjudicationModal.jsx';
 import { JurisdictionSelector } from '../components/JurisdictionSelector.jsx';
+import { PartyBrandingModal } from '../components/PartyBrandingModal.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
 const PARTY_COLOR_PALETTE = [
@@ -17,8 +18,8 @@ const PARTY_COLOR_PALETTE = [
 ];
 
 const DEFAULT_PARTIES = [
-  { name: '', shortCode: '', candidateName: '', colorHex: PARTY_COLOR_PALETTE[0] },
-  { name: '', shortCode: '', candidateName: '', colorHex: PARTY_COLOR_PALETTE[1] },
+  { name: '', shortCode: '', candidateName: '', colorHex: PARTY_COLOR_PALETTE[0], logoUrl: '' },
+  { name: '', shortCode: '', candidateName: '', colorHex: PARTY_COLOR_PALETTE[1], logoUrl: '' },
 ];
 
 export const BallotWorkspace = ({ initialTab = null }) => {
@@ -54,6 +55,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
   const [adjudicatingVote, setAdjudicatingVote] = useState(null);
   const [isAdjudicating, setIsAdjudicating] = useState(false);
   const [previewUpload, setPreviewUpload] = useState(null);
+  const [editingPartyIdx, setEditingPartyIdx] = useState(null);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -107,6 +109,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
         shortCode: '',
         candidateName: '',
         colorHex: PARTY_COLOR_PALETTE[prev.length % PARTY_COLOR_PALETTE.length],
+        logoUrl: '',
       },
     ]);
   };
@@ -157,6 +160,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
           shortCode: p.shortCode.trim().toUpperCase(),
           candidateName: p.candidateName.trim(),
           colorHex: p.colorHex,
+          logoUrl: p.logoUrl || null,
           displayOrder: idx + 1,
         }));
 
@@ -592,21 +596,39 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                     border: '1px solid #e2e8f0',
                   }}
                 >
-                  <input
-                    type="color"
-                    aria-label={`Party ${idx + 1} color`}
-                    value={p.colorHex}
-                    onChange={(e) => handlePartyChange(idx, 'colorHex', e.target.value)}
+                  <button
+                    type="button"
+                    aria-label={`Customize color or logo for party ${idx + 1}`}
+                    title="Click to choose color or attach party logo"
+                    onClick={() => setEditingPartyIdx(idx)}
                     style={{
-                      width: '36px',
-                      height: '36px',
-                      border: '1px solid #cbd5e1',
+                      width: '38px',
+                      height: '38px',
+                      border: `2px solid ${p.colorHex || '#cbd5e1'}`,
                       borderRadius: '8px',
-                      padding: '2px',
+                      padding: p.logoUrl ? '2px' : 0,
                       cursor: 'pointer',
-                      backgroundColor: '#ffffff',
+                      backgroundColor: p.logoUrl ? '#ffffff' : p.colorHex,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      overflow: 'hidden',
+                      position: 'relative',
                     }}
-                  />
+                  >
+                    {p.logoUrl ? (
+                      <img
+                        src={p.logoUrl}
+                        alt={p.name || `Party ${idx + 1} logo`}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      />
+                    ) : (
+                      <i
+                        className="ri-palette-line"
+                        style={{ color: '#ffffff', fontSize: '15px', textShadow: '0 1px 2px rgba(0,0,0,0.35)' }}
+                      />
+                    )}
+                  </button>
                   <input
                     type="text"
                     className="ls-input"
@@ -735,7 +757,16 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{p.name}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    {p.logoUrl && (
+                      <img
+                        src={p.logoUrl}
+                        alt={p.name}
+                        style={{ width: '24px', height: '24px', objectFit: 'contain', borderRadius: '4px', flexShrink: 0 }}
+                      />
+                    )}
+                    <span style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{p.name}</span>
+                  </div>
                   {p.shortCode && <span className="ls-mono-chip" style={{ fontSize: '11px' }}>{p.shortCode}</span>}
                 </div>
                 {p.candidateName && (
@@ -1245,6 +1276,22 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                             flexShrink: 0,
                           }}
                         />
+                        {p.logoUrl && (
+                          <img
+                            src={p.logoUrl}
+                            alt={p.name}
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              objectFit: 'contain',
+                              borderRadius: '6px',
+                              border: '1px solid #e2e8f0',
+                              backgroundColor: '#ffffff',
+                              padding: '2px',
+                              flexShrink: 0,
+                            }}
+                          />
+                        )}
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                             <span style={{ fontWeight: 700, fontSize: '15px', color: '#0f172a' }}>{p.name}</span>
@@ -1410,6 +1457,22 @@ export const BallotWorkspace = ({ initialTab = null }) => {
           onClose={() => !isAdjudicating && setAdjudicatingVote(null)}
           onAdjudicate={handleAdjudicateSubmit}
           isSubmitting={isAdjudicating}
+        />
+      )}
+
+      {/* Party Color & Logo Popup Modal */}
+      {editingPartyIdx !== null && parties[editingPartyIdx] && (
+        <PartyBrandingModal
+          party={parties[editingPartyIdx]}
+          partyIndex={editingPartyIdx}
+          onClose={() => setEditingPartyIdx(null)}
+          onSave={({ colorHex, logoUrl }) => {
+            setParties((prev) =>
+              prev.map((item, i) =>
+                i === editingPartyIdx ? { ...item, colorHex, logoUrl } : item
+              )
+            );
+          }}
         />
       )}
 

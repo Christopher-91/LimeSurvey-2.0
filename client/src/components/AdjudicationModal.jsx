@@ -233,6 +233,13 @@ export const AdjudicationModal = ({
                             flexShrink: 0,
                           }}
                         />
+                        {party.logoUrl && (
+                          <img
+                            src={party.logoUrl}
+                            alt={party.name}
+                            style={{ width: '24px', height: '24px', objectFit: 'contain', borderRadius: '4px', flexShrink: 0 }}
+                          />
+                        )}
                         <div>
                           <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>
                             {party.name}

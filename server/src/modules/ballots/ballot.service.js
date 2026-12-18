@@ -75,6 +75,7 @@ export class BallotService {
         shortCode: p.shortCode ? String(p.shortCode).trim().toUpperCase().slice(0, 32) : null,
         candidateName: p.candidateName ? String(p.candidateName).trim().slice(0, 192) : null,
         colorHex: p.colorHex ? String(p.colorHex).trim().slice(0, 16) : '#4f46e5',
+        logoUrl: p.logoUrl ? String(p.logoUrl).trim() : null,
         displayOrder: typeof p.displayOrder === 'number' ? p.displayOrder : idx + 1,
       }))
       .filter((p) => p.name.length > 0);
@@ -256,6 +257,7 @@ export class BallotService {
           shortCode: party.shortCode,
           candidateName: party.candidateName,
           colorHex: party.colorHex || '#4f46e5',
+          logoUrl: party.logoUrl || null,
           displayOrder: party.displayOrder,
           votes,
           percentage,
@@ -472,13 +474,25 @@ export class BallotService {
           doc.rect(70, y + 14, 20, 20).lineWidth(1.5).stroke('#0f172a');
           doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(12).text('[   ]', 66, y + 18, { width: 30, align: 'center' });
 
+          let textX = 104;
+          if (p.logoUrl && /^data:image\/(png|jpeg|jpg);base64,/i.test(p.logoUrl)) {
+            try {
+              const base64Data = p.logoUrl.split(',')[1];
+              const imgBuf = Buffer.from(base64Data, 'base64');
+              doc.image(imgBuf, 102, y + 9, { fit: [30, 30], align: 'center', valign: 'center' });
+              textX = 142;
+            } catch {
+              // Ignore malformed image data in PDF template
+            }
+          }
+
           const titleLabel = p.shortCode ? `${p.name} (${p.shortCode})` : p.name;
-          doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(12).text(titleLabel, 104, y + 10);
+          doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(12).text(titleLabel, textX, y + 10);
 
           const subLabel = p.candidateName
             ? `Candidate: ${p.candidateName}`
             : `Official Choice #${idx + 1}`;
-          doc.fillColor('#64748b').font('Helvetica').fontSize(9.5).text(subLabel, 104, y + 27);
+          doc.fillColor('#64748b').font('Helvetica').fontSize(9.5).text(subLabel, textX, y + 27);
 
           y += 58;
         });
