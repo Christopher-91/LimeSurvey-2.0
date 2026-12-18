@@ -375,6 +375,14 @@ export const BallotWorkspace = ({ initialTab = null }) => {
         )}
       </div>
 
+      {/* Official Jurisdiction Coat of Arms Banner (Steps 2, 3, and 4 only) */}
+      {step !== 1 && (
+        <JurisdictionEmblemBanner
+          country={isLocked ? election?.country : country}
+          style={{ marginBottom: '20px' }}
+        />
+      )}
+
       {/* VotingWorks-style 4-Step Workflow Navigation Bar */}
       <div
         className="ls-card"
@@ -679,12 +687,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
       {/* STEP 2: REVIEW, LOCK & DOWNLOAD TEMPLATES                           */}
       {/* =================================================================== */}
       {step === 2 && (
-        <>
-          <JurisdictionEmblemBanner
-            country={isLocked ? election?.country : country}
-            style={{ marginBottom: '20px' }}
-          />
-          <div className="ls-card">
+        <div className="ls-card">
           <div className="ls-card-header">
             <div>
               <h2 className="ls-card-title">Election Definition Summary</h2>
@@ -847,8 +850,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
               </button>
             </div>
           )}
-          </div>
-        </>
+        </div>
       )}
 
       {/* =================================================================== */}
@@ -898,8 +900,6 @@ export const BallotWorkspace = ({ initialTab = null }) => {
               View Live Tallies ({summary.totalBallotsCast}) &rarr;
             </button>
           </div>
-
-          <JurisdictionEmblemBanner country={election?.country || country} />
 
           {step3SubTab === 'upload' && (
             <div className="ls-card">
@@ -1137,7 +1137,6 @@ export const BallotWorkspace = ({ initialTab = null }) => {
       {/* =================================================================== */}
       {step === 4 && isLocked && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <JurisdictionEmblemBanner country={election?.country || country} />
           {summary.pendingAdjudication > 0 && (
             <div
               role="alert"
