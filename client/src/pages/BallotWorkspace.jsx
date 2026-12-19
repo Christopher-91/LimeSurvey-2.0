@@ -375,14 +375,6 @@ export const BallotWorkspace = ({ initialTab = null }) => {
         )}
       </div>
 
-      {/* Official Jurisdiction Coat of Arms Banner (Steps 2, 3, and 4 only) */}
-      {step !== 1 && (
-        <JurisdictionEmblemBanner
-          country={isLocked ? election?.country : country}
-          style={{ marginBottom: '20px' }}
-        />
-      )}
-
       {/* VotingWorks-style 4-Step Workflow Navigation Bar */}
       <div
         className="ls-card"
@@ -1450,6 +1442,14 @@ export const BallotWorkspace = ({ initialTab = null }) => {
             )}
           </div>
         </div>
+      )}
+
+      {/* Official Jurisdiction Coat of Arms Banner (Steps 2, 3, and 4 only) */}
+      {step !== 1 && (
+        <JurisdictionEmblemBanner
+          country={isLocked ? election?.country : country}
+          style={{ marginTop: '24px' }}
+        />
       )}
 
       {/* Side-by-Side Adjudication Modal */}
