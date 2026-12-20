@@ -1128,7 +1128,7 @@ export const ResultsStats = () => {
                     <th>#ID</th>
                     <th>Submit Date</th>
                     <th>Voter Token</th>
-                    <th>Answers JSONB Data</th>
+                    <th>Submitted Answers</th>
                     <th>IP Address</th>
                   </tr>
                 </thead>

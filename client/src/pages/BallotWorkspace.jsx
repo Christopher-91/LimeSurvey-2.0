@@ -375,7 +375,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
         )}
       </div>
 
-      {/* VotingWorks-style 4-Step Workflow Navigation Bar */}
+      {/* 4-Step Workflow Navigation Bar */}
       <div
         className="ls-card"
         style={{

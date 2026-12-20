@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
 /**
- * VotingWorks-style Side-by-Side Ballot Adjudication Modal
+ * Side-by-Side Ballot Adjudication Modal
  * Left pane: high-res PNG preview, embedded PDF viewer, or raw CSV/OCR text snippet
  * Right pane: official party selection + Mark Undervote / Mark Overvote controls
  */

@@ -21,7 +21,7 @@ function createPdfBuffer(lines = []) {
   });
 }
 
-describe('Ballot Voting & Tabulation Module (VxAdmin-style)', () => {
+describe('Ballot Voting & Tabulation Module', () => {
   let electionId;
   let cduPartyId;
   let spdPartyId;
@@ -89,7 +89,7 @@ describe('Ballot Voting & Tabulation Module (VxAdmin-style)', () => {
 
     expect(created.id).toBeDefined();
     expect(created.status).toBe('READY_FOR_UPLOAD');
-    expect(created.electionCode).toMatch(/^VX-\d{4}-DE-/);
+    expect(created.electionCode).toMatch(/^LS-\d{4}-DE-/);
     expect(created.parties).toHaveLength(3);
 
     electionId = created.id;

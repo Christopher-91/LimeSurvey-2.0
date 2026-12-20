@@ -392,7 +392,7 @@ export const AdminDashboard = () => {
               <p style={{ fontSize: '13px', color: 'var(--ls-color-g-600)', marginTop: '2px', margin: 0 }}>
                 {dashboardTab === 'surveys'
                   ? 'Latest questionnaires and live submission activity'
-                  : 'VxAdmin-style jurisdictional elections & ballot tabulation'}
+                  : 'Jurisdictional elections & ballot tabulation'}
               </p>
             </div>
 
@@ -666,7 +666,7 @@ export const AdminDashboard = () => {
         }}
       >
         <span>
-          LimeSurvey Modern Architecture &bull; Node.js, Express &amp; PostgreSQL (JSONB)
+          LimeSurvey &bull; Secure Survey &amp; Private Ballot Tabulation Platform
         </span>
         <a
           href="/api/docs"
