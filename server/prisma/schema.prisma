@@ -50,6 +50,7 @@ model Survey {
   settings        Json?           // Dynamic settings: multilingual translations, supported languages
   startDate       DateTime?       @map("start_date")
   expires         DateTime?
+  maxResponses    Int?            @map("max_responses")
   ownerId         Int?            @map("owner_id")
   createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt       DateTime        @updatedAt @map("updated_at")
@@ -61,6 +62,7 @@ model Survey {
   questions       Question[]
   voters          Voter[]
   responses       Response[]
+  sessions        SurveySession[]
 
   @@map("surveys")
   @@index([active])
@@ -324,4 +326,27 @@ model BallotVote {
   @@index([ballotUploadId])
   @@index([partyId])
   @@index([status])
+}
+
+// ==========================================
+// SurveySession (Anonymous Drop-off / Funnel Progress)
+// Tracks question reach & abandonment without PII or voter linkage
+// ==========================================
+model SurveySession {
+  id                 Int      @id @default(autoincrement())
+  surveyId           Int      @map("survey_id")
+  sessionKey         String   @map("session_key") @db.VarChar(64)
+  reachedQuestionIdx Int      @default(0) @map("reached_question_idx")
+  answeredCodes      Json     @default("[]") @map("answered_codes")
+  completed          Boolean  @default(false)
+  startedAt          DateTime @default(now()) @map("started_at")
+  lastActivityAt     DateTime @updatedAt @map("last_activity_at")
+
+  // Relationships
+  survey             Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyId, sessionKey])
+  @@index([surveyId])
+  @@index([completed])
+  @@map("survey_sessions")
 }

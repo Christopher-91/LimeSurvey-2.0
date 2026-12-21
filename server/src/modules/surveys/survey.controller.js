@@ -25,6 +25,22 @@ export class SurveyController {
       const isAdmin = req.user && req.user.role === 'admin';
       const survey = await SurveyService.getById(req.params.id, isAdmin);
 
+      const responseCount = await prisma.response.count({
+        where: { surveyId: survey.id },
+      });
+      const surveySchedule = SurveyService.evaluateSurveySchedule(survey, responseCount);
+
+      if (
+        survey.active &&
+        (surveySchedule.status === 'expired' || surveySchedule.status === 'quota_reached')
+      ) {
+        await prisma.survey.update({
+          where: { id: survey.id },
+          data: { active: false },
+        });
+        survey.active = false;
+      }
+
       let tokenSchedule = null;
 
       if (req.query.token) {
@@ -67,7 +83,7 @@ export class SurveyController {
         }
       }
 
-      return res.status(200).json({ success: true, data: { survey, tokenSchedule } });
+      return res.status(200).json({ success: true, data: { survey, surveySchedule, tokenSchedule } });
     } catch (error) {
       next(error);
     }

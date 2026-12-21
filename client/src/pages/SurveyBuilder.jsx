@@ -929,6 +929,18 @@ export const SurveyBuilder = () => {
   // Deployment & Privacy Settings
   const [active, setActive] = useState(false);
   const [zeroKnowledgeEnabled, setZeroKnowledgeEnabled] = useState(false);
+  const [startDate, setStartDate] = useState('');
+  const [expires, setExpires] = useState('');
+  const [maxResponses, setMaxResponses] = useState('');
+  const [collectedResponsesCount, setCollectedResponsesCount] = useState(0);
+
+  const toDateTimeLocalInput = (isoVal) => {
+    if (!isoVal) return '';
+    const d = new Date(isoVal);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
 
   // Multilingual Configuration State
   const [supportedLanguages, setSupportedLanguages] = useState(['en']);
@@ -1754,6 +1766,12 @@ export const SurveyBuilder = () => {
         setZeroKnowledgeEnabled(
           Boolean(s.zeroKnowledgeEnabled ?? s.zero_knowledge_enabled ?? false)
         );
+        setStartDate(toDateTimeLocalInput(s.startDate));
+        setExpires(toDateTimeLocalInput(s.expires));
+        setMaxResponses(
+          s.maxResponses !== null && s.maxResponses !== undefined ? String(s.maxResponses) : ''
+        );
+        setCollectedResponsesCount(s._count?.responses ?? 0);
 
         if (s.welcomeMessage || s.endMessage) {
           setShowWelcomeCompletion(true);
@@ -2250,6 +2268,16 @@ export const SurveyBuilder = () => {
       }
     }
 
+    if (startDate && expires && new Date(expires) <= new Date(startDate)) {
+      showToast('Close timestamp must be after the Open timestamp.', 'error');
+      return;
+    }
+
+    if (maxResponses !== '' && (isNaN(parseInt(maxResponses, 10)) || parseInt(maxResponses, 10) < 1)) {
+      showToast('Max responses cap must be a whole number of at least 1.', 'error');
+      return;
+    }
+
     setIsSaving(true);
     try {
       const payload = {
@@ -2260,6 +2288,9 @@ export const SurveyBuilder = () => {
         active,
         zeroKnowledgeEnabled,
         zero_knowledge_enabled: zeroKnowledgeEnabled,
+        startDate: startDate ? new Date(startDate).toISOString() : null,
+        expires: expires ? new Date(expires).toISOString() : null,
+        maxResponses: maxResponses !== '' ? parseInt(maxResponses, 10) : null,
         settings: {
           supportedLanguages,
           defaultLanguage,
@@ -5255,6 +5286,157 @@ export const SurveyBuilder = () => {
                   </div>
                   <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>
                     Enforces strict secret-ballot privacy. Voter profiles and feedback comments will be decoupled and cannot be viewed together.
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 3: Survey-Wide Schedule Window & Response Quota */}
+              <div
+                className="ls-card"
+                style={{
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '8px',
+                  padding: '20px 24px',
+                  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                    <div
+                      style={{
+                        width: '42px',
+                        height: '42px',
+                        borderRadius: '8px',
+                        backgroundColor: startDate || expires || maxResponses ? '#f5f3ff' : '#f1f5f9',
+                        color: startDate || expires || maxResponses ? '#5b21b6' : '#64748b',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '21px',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <i className="ri-calendar-schedule-line" />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '15px', fontWeight: 600, color: '#0f172a' }}>
+                        Survey-Wide Schedule &amp; Response Quota
+                      </div>
+                      <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>
+                        Optionally enforce global Open/Close timestamps and an automatic Max Responses cap across all submissions.
+                      </div>
+                    </div>
+                  </div>
+
+                  {!isNew && maxResponses !== '' && (
+                    <span
+                      className="ls-badge"
+                      style={{
+                        backgroundColor:
+                          collectedResponsesCount >= parseInt(maxResponses, 10) ? '#fef2f2' : '#f5f3ff',
+                        color:
+                          collectedResponsesCount >= parseInt(maxResponses, 10) ? '#991b1b' : '#5b21b6',
+                        border: `1px solid ${
+                          collectedResponsesCount >= parseInt(maxResponses, 10) ? '#fecaca' : '#ddd6fe'
+                        }`,
+                        textTransform: 'none',
+                      }}
+                    >
+                      {collectedResponsesCount} / {maxResponses} Responses Collected
+                    </span>
+                  )}
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: '16px',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <label htmlFor="survey-start-date" className="ls-label" style={{ margin: 0, fontSize: '13px' }}>
+                        Open Date &amp; Time
+                      </label>
+                      {startDate && (
+                        <button
+                          type="button"
+                          onClick={() => setStartDate('')}
+                          style={{ background: 'none', border: 'none', fontSize: '12px', color: '#64748b', cursor: 'pointer', padding: 0 }}
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      id="survey-start-date"
+                      type="datetime-local"
+                      className="ls-input"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                    />
+                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '4px' }}>
+                      Leave blank to open immediately when published.
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <label htmlFor="survey-expires-date" className="ls-label" style={{ margin: 0, fontSize: '13px' }}>
+                        Close / Deadline Timestamp
+                      </label>
+                      {expires && (
+                        <button
+                          type="button"
+                          onClick={() => setExpires('')}
+                          style={{ background: 'none', border: 'none', fontSize: '12px', color: '#64748b', cursor: 'pointer', padding: 0 }}
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      id="survey-expires-date"
+                      type="datetime-local"
+                      className="ls-input"
+                      value={expires}
+                      onChange={(e) => setExpires(e.target.value)}
+                    />
+                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '4px' }}>
+                      Automatically closes submissions after this time.
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <label htmlFor="survey-max-responses" className="ls-label" style={{ margin: 0, fontSize: '13px' }}>
+                        Max Responses Cap
+                      </label>
+                      {maxResponses !== '' && (
+                        <button
+                          type="button"
+                          onClick={() => setMaxResponses('')}
+                          style={{ background: 'none', border: 'none', fontSize: '12px', color: '#64748b', cursor: 'pointer', padding: 0 }}
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      id="survey-max-responses"
+                      type="number"
+                      min="1"
+                      step="1"
+                      className="ls-input"
+                      placeholder="Unlimited"
+                      value={maxResponses}
+                      onChange={(e) => setMaxResponses(e.target.value)}
+                    />
+                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '4px' }}>
+                      Closes survey automatically once quota is reached.
+                    </div>
                   </div>
                 </div>
               </div>

@@ -283,19 +283,36 @@ export const LandingPage = () => {
                         </span>
                       )}
 
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          fontSize: '12px',
-                          fontWeight: 500,
-                          color: '#4f46e5',
-                        }}
-                      >
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#4f46e5' }} />
-                        Active
-                      </span>
+                      {survey.scheduleStatus === 'scheduled' ? (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            color: '#b45309',
+                          }}
+                          title={`Opens ${survey.startDate ? new Date(survey.startDate).toLocaleString() : ''}`}
+                        >
+                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f59e0b' }} />
+                          Scheduled
+                        </span>
+                      ) : (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontSize: '12px',
+                            fontWeight: 500,
+                            color: '#4f46e5',
+                          }}
+                        >
+                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#4f46e5' }} />
+                          Active
+                        </span>
+                      )}
                     </div>
 
                     <h3
@@ -311,9 +328,29 @@ export const LandingPage = () => {
                       {survey.title}
                     </h3>
 
-                    <p style={{ color: '#64748b', fontSize: '14px', marginBottom: '20px', lineHeight: 1.55 }}>
+                    <p style={{ color: '#64748b', fontSize: '14px', marginBottom: '14px', lineHeight: 1.55 }}>
                       {survey.description || 'No description provided.'}
                     </p>
+
+                    {(survey.startDate || survey.expires || survey.maxResponses) && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px', fontSize: '11.5px', color: '#475569' }}>
+                        {survey.scheduleStatus === 'scheduled' && survey.startDate && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#fffbeb', color: '#92400e', padding: '2px 8px', borderRadius: '9999px', border: '1px solid #fde68a' }}>
+                            <i className="ri-time-line" /> Opens {new Date(survey.startDate).toLocaleDateString()}
+                          </span>
+                        )}
+                        {survey.expires && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#f8fafc', padding: '2px 8px', borderRadius: '9999px', border: '1px solid #e2e8f0' }}>
+                            <i className="ri-calendar-close-line" /> Closes {new Date(survey.expires).toLocaleDateString()}
+                          </span>
+                        )}
+                        {survey.maxResponses && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#f5f3ff', color: '#5b21b6', padding: '2px 8px', borderRadius: '9999px', border: '1px solid #ddd6fe' }}>
+                            <i className="ri-group-line" /> {survey._count?.responses || 0}/{survey.maxResponses} cap
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -335,7 +372,10 @@ export const LandingPage = () => {
                       </span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                         <i className="ri-chat-check-line" />
-                        <span>{survey._count?.responses || 0} Responses</span>
+                        <span>
+                          {survey._count?.responses || 0}
+                          {survey.maxResponses ? ` / ${survey.maxResponses}` : ''} Responses
+                        </span>
                       </span>
                     </div>
 

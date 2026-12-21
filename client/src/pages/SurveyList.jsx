@@ -200,7 +200,14 @@ export const SurveyList = () => {
                     </button>
                   </td>
                   <td style={{ textAlign: 'center' }}>{s._count?.questions || 0}</td>
-                  <td style={{ textAlign: 'center' }}>{s._count?.responses || 0}</td>
+                  <td style={{ textAlign: 'center' }}>
+                    <span>{s._count?.responses || 0}</span>
+                    {s.maxResponses && (
+                      <span style={{ fontSize: '12px', color: 'var(--ls-color-g-600)' }}>
+                        {' '}/ {s.maxResponses}
+                      </span>
+                    )}
+                  </td>
                   <td style={{ textAlign: 'center' }}>{s._count?.voters || 0}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     <div style={{ display: 'inline-flex', gap: '6px' }}>

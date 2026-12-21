@@ -1,8 +1,135 @@
 import { prisma } from '../../config/db.js';
 
+function parseOptionalDate(val, fieldLabel = 'Date') {
+  if (val === undefined) return undefined;
+  if (val === null || val === '') return null;
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) {
+    const err = new Error(`Invalid ${fieldLabel} timestamp provided.`);
+    err.statusCode = 400;
+    throw err;
+  }
+  return d;
+}
+
+function parseOptionalMaxResponses(val) {
+  if (val === undefined) return undefined;
+  if (val === null || val === '') return null;
+  const parsed = parseInt(val, 10);
+  if (Number.isNaN(parsed) || parsed < 1) {
+    const err = new Error('Max responses cap must be a whole number of at least 1.');
+    err.statusCode = 400;
+    throw err;
+  }
+  return parsed;
+}
+
 export class SurveyService {
+  static evaluateSurveySchedule(survey, currentResponsesCount = null) {
+    if (!survey || survey.deletedAt) {
+      return {
+        status: 'closed',
+        isOpen: false,
+        reason: 'not_found',
+        message: 'This survey could not be found.',
+      };
+    }
+
+    const now = new Date();
+    const startDate = survey.startDate ? new Date(survey.startDate) : null;
+    const expires = survey.expires ? new Date(survey.expires) : null;
+    const maxResponses = survey.maxResponses ?? null;
+
+    if (!survey.active) {
+      if (maxResponses !== null && currentResponsesCount !== null && currentResponsesCount >= maxResponses) {
+        return {
+          status: 'quota_reached',
+          isOpen: false,
+          reason: 'quota_reached',
+          message: `This survey has reached its maximum response quota (${maxResponses}) and is now closed.`,
+          startDate: survey.startDate,
+          expires: survey.expires,
+          maxResponses,
+          responseCount: currentResponsesCount,
+        };
+      }
+      if (expires && now > expires) {
+        return {
+          status: 'expired',
+          isOpen: false,
+          reason: 'expired',
+          message: `This survey closed on ${expires.toLocaleString()}.`,
+          startDate: survey.startDate,
+          expires: survey.expires,
+          maxResponses,
+          responseCount: currentResponsesCount,
+        };
+      }
+      return {
+        status: 'closed',
+        isOpen: false,
+        reason: 'inactive',
+        message: 'This survey is currently closed or inactive.',
+        startDate: survey.startDate,
+        expires: survey.expires,
+        maxResponses,
+        responseCount: currentResponsesCount,
+      };
+    }
+
+    if (startDate && now < startDate) {
+      return {
+        status: 'scheduled',
+        isOpen: false,
+        reason: 'not_started',
+        message: `This survey is scheduled to open on ${startDate.toLocaleString()}.`,
+        startDate: survey.startDate,
+        expires: survey.expires,
+        maxResponses,
+        responseCount: currentResponsesCount,
+      };
+    }
+
+    if (expires && now > expires) {
+      return {
+        status: 'expired',
+        isOpen: false,
+        reason: 'expired',
+        message: `This survey closed on ${expires.toLocaleString()}.`,
+        startDate: survey.startDate,
+        expires: survey.expires,
+        maxResponses,
+        responseCount: currentResponsesCount,
+      };
+    }
+
+    if (maxResponses !== null && currentResponsesCount !== null && currentResponsesCount >= maxResponses) {
+      return {
+        status: 'quota_reached',
+        isOpen: false,
+        reason: 'quota_reached',
+        message: `This survey has reached its maximum response quota (${maxResponses}) and is now closed.`,
+        startDate: survey.startDate,
+        expires: survey.expires,
+        maxResponses,
+        responseCount: currentResponsesCount,
+      };
+    }
+
+    return {
+      status: 'active',
+      isOpen: true,
+      reason: null,
+      message: 'Survey is open.',
+      startDate: survey.startDate,
+      expires: survey.expires,
+      maxResponses,
+      responseCount: currentResponsesCount,
+    };
+  }
+
   static async listPublic() {
-    return prisma.survey.findMany({
+    const surveys = await prisma.survey.findMany({
       where: {
         active: true,
         deletedAt: null,
@@ -14,6 +141,8 @@ export class SurveyService {
         welcomeMessage: true,
         expires: true,
         startDate: true,
+        maxResponses: true,
+        active: true,
         zeroKnowledgeEnabled: true,
         createdAt: true,
         _count: {
@@ -22,6 +151,36 @@ export class SurveyService {
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    const now = new Date();
+    const toAutoCloseIds = [];
+    const visible = [];
+
+    for (const s of surveys) {
+      const respCount = s._count?.responses || 0;
+      const isExpired = s.expires && now > new Date(s.expires);
+      const isQuotaFull = s.maxResponses !== null && s.maxResponses !== undefined && respCount >= s.maxResponses;
+
+      if (isExpired || isQuotaFull) {
+        toAutoCloseIds.push(s.id);
+        continue;
+      }
+
+      const isScheduled = Boolean(s.startDate && now < new Date(s.startDate));
+      visible.push({
+        ...s,
+        scheduleStatus: isScheduled ? 'scheduled' : 'active',
+      });
+    }
+
+    if (toAutoCloseIds.length > 0) {
+      await prisma.survey.updateMany({
+        where: { id: { in: toAutoCloseIds } },
+        data: { active: false },
+      });
+    }
+
+    return visible;
   }
 
   static async listAdmin() {
@@ -116,6 +275,16 @@ export class SurveyService {
     const finalWelcome = welcomeMessage || welcome_message || '';
     const finalEnd = endMessage || end_message || '';
 
+    const parsedStartDate = parseOptionalDate(data.startDate ?? data.start_date, 'Open') ?? null;
+    const parsedExpires = parseOptionalDate(data.expires ?? data.endDate ?? data.end_date, 'Close') ?? null;
+    const parsedMaxResponses = parseOptionalMaxResponses(data.maxResponses ?? data.max_responses) ?? null;
+
+    if (parsedStartDate && parsedExpires && parsedExpires <= parsedStartDate) {
+      const err = new Error('Close timestamp must be after the Open timestamp.');
+      err.statusCode = 400;
+      throw err;
+    }
+
     return prisma.$transaction(async (tx) => {
       const survey = await tx.survey.create({
         data: {
@@ -126,6 +295,9 @@ export class SurveyService {
           active: surveyActive,
           format: format || 'all_in_one',
           zeroKnowledgeEnabled: zkEnabled,
+          startDate: parsedStartDate,
+          expires: parsedExpires,
+          maxResponses: parsedMaxResponses,
           settings: data.settings !== undefined ? data.settings : null,
           ownerId: ownerId || null,
           groups: {
@@ -249,6 +421,25 @@ export class SurveyService {
     if ('end_message' in updateData) {
       updateData.endMessage = updateData.end_message;
       delete updateData.end_message;
+    }
+    if ('startDate' in updateData || 'start_date' in updateData) {
+      updateData.startDate = parseOptionalDate(updateData.startDate ?? updateData.start_date, 'Open');
+      delete updateData.start_date;
+    }
+    if ('expires' in updateData || 'endDate' in updateData || 'end_date' in updateData) {
+      updateData.expires = parseOptionalDate(updateData.expires ?? updateData.endDate ?? updateData.end_date, 'Close');
+      delete updateData.endDate;
+      delete updateData.end_date;
+    }
+    if ('maxResponses' in updateData || 'max_responses' in updateData) {
+      updateData.maxResponses = parseOptionalMaxResponses(updateData.maxResponses ?? updateData.max_responses);
+      delete updateData.max_responses;
+    }
+
+    if (updateData.startDate && updateData.expires && updateData.expires <= updateData.startDate) {
+      const err = new Error('Close timestamp must be after the Open timestamp.');
+      err.statusCode = 400;
+      throw err;
     }
 
     const questions = updateData.questions;

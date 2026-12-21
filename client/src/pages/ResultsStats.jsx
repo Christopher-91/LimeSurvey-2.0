@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
 import { useToast } from '../context/ToastContext.jsx';
@@ -174,6 +174,18 @@ export const ResultsStats = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isViewLoading, setIsViewLoading] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+
+  // Live Auto-Refresh & Live Submission Feed State
+  const [liveMode, setLiveMode] = useState(false);
+  const [pollIntervalSec, setPollIntervalSec] = useState(5);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
+  const [sessionNewCount, setSessionNewCount] = useState(0);
+  const [newResponseIds, setNewResponseIds] = useState([]);
+  const [zkPulseEvents, setZkPulseEvents] = useState([]);
+  const prevTotalRef = useRef(null);
+  const knownResponseIdsRef = useRef(new Set());
+
   const { showToast } = useToast();
 
   const handleDownloadExecutivePdf = async () => {
@@ -205,32 +217,114 @@ export const ResultsStats = () => {
     }
   };
 
-  useEffect(() => {
-    const fetchResults = async () => {
+  const fetchResults = useCallback(
+    async ({ silent = false } = {}) => {
+      if (silent) {
+        setIsRefreshing(true);
+      }
       try {
-        const [statsRes, respRes] = await Promise.all([
+        const requests = [
           apiClient.get(`/surveys/${id}/statistics`),
           apiClient.get(`/surveys/${id}/responses?view=ghost_comments`),
-        ]);
+        ];
+        if (zkView === 'attendance') {
+          requests.push(apiClient.get(`/surveys/${id}/responses?view=attendance`));
+        }
 
-        if (statsRes.success) setStats(statsRes.data.stats);
+        const [statsRes, respRes, attRes] = await Promise.all(requests);
+
+        if (statsRes.success) {
+          const nextStats = statsRes.data.stats;
+          setStats(nextStats);
+
+          if (prevTotalRef.current !== null && nextStats.totalResponses > prevTotalRef.current) {
+            const delta = nextStats.totalResponses - prevTotalRef.current;
+            setSessionNewCount((prev) => prev + delta);
+            if (nextStats.zeroKnowledgeEnabled) {
+              setZkPulseEvents((prev) => [
+                {
+                  id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                  delta,
+                  totalAfter: nextStats.totalResponses,
+                  detectedAt: new Date(),
+                },
+                ...prev,
+              ].slice(0, 10));
+            }
+          }
+          prevTotalRef.current = nextStats.totalResponses;
+        }
 
         if (respRes.success) {
           const resData = respRes.data;
           if (resData.zeroKnowledgeEnabled) {
             setGhostComments(resData.comments || resData.responses || []);
           } else {
-            setResponses(resData.responses || []);
+            const nextList = resData.responses || [];
+            if (silent && knownResponseIdsRef.current.size > 0) {
+              const arrivedIds = nextList
+                .filter((r) => !knownResponseIdsRef.current.has(r.id))
+                .map((r) => r.id);
+              if (arrivedIds.length > 0) {
+                setNewResponseIds((prev) => Array.from(new Set([...arrivedIds, ...prev])).slice(0, 30));
+              }
+            }
+            nextList.forEach((r) => knownResponseIdsRef.current.add(r.id));
+            setResponses(nextList);
           }
         }
+
+        if (attRes?.success) {
+          setAttendanceData(attRes.data);
+        }
+
+        setLastUpdatedAt(new Date());
       } catch (err) {
-        showToast(err.message || 'Failed to load survey results', 'error');
+        if (!silent) {
+          showToast(err.message || 'Failed to load survey results', 'error');
+        }
       } finally {
-        setIsLoading(false);
+        if (silent) {
+          setIsRefreshing(false);
+        } else {
+          setIsLoading(false);
+        }
+      }
+    },
+    [id, zkView, showToast]
+  );
+
+  useEffect(() => {
+    prevTotalRef.current = null;
+    knownResponseIdsRef.current = new Set();
+    setSessionNewCount(0);
+    setNewResponseIds([]);
+    setZkPulseEvents([]);
+    fetchResults({ silent: false });
+  }, [id]);
+
+  // Auto-refresh polling loop when Live Mode is active
+  useEffect(() => {
+    if (!liveMode) return undefined;
+
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      fetchResults({ silent: true });
+    };
+
+    const timerId = setInterval(tick, pollIntervalSec * 1000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchResults({ silent: true });
       }
     };
-    fetchResults();
-  }, [id]);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      clearInterval(timerId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [liveMode, pollIntervalSec, fetchResults]);
 
   const handleSwitchZkView = async (nextView) => {
     if (nextView === zkView) return;
@@ -284,7 +378,24 @@ export const ResultsStats = () => {
 
   return (
     <div className="ls-container ls-animate-in">
-      {/* Header with Export buttons and ZK Pill Badge */}
+      <style>{`
+        @keyframes lsLivePulse {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.45); opacity: 0.45; }
+        }
+        .ls-live-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background-color: #10b981;
+          display: inline-block;
+          animation: lsLivePulse 1.6s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ls-live-dot { animation: none; }
+        }
+      `}</style>
+      {/* Header with Export buttons, Live Mode Bar, and ZK Pill Badge */}
       <div className="ls-page-header">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
@@ -325,6 +436,89 @@ export const ResultsStats = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+          {/* Live Mode Auto-Refresh Controls */}
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              backgroundColor: liveMode ? '#ecfdf5' : '#f8fafc',
+              border: `1px solid ${liveMode ? '#a7f3d0' : '#e2e8f0'}`,
+              borderRadius: '9999px',
+              padding: '4px 10px 4px 12px',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setLiveMode((prev) => !prev)}
+              aria-pressed={liveMode}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '7px',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: liveMode ? '#065f46' : '#334155',
+              }}
+            >
+              {liveMode ? (
+                <span className="ls-live-dot" aria-hidden="true" />
+              ) : (
+                <i className="ri-pulse-line" style={{ fontSize: '15px', color: '#64748b' }} />
+              )}
+              <span>{liveMode ? 'Live Feed: ON' : 'Live Mode'}</span>
+            </button>
+
+            {liveMode && (
+              <select
+                aria-label="Live refresh interval"
+                value={pollIntervalSec}
+                onChange={(e) => setPollIntervalSec(parseInt(e.target.value, 10))}
+                style={{
+                  border: '1px solid #a7f3d0',
+                  borderRadius: '9999px',
+                  backgroundColor: '#ffffff',
+                  color: '#065f46',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  padding: '2px 8px',
+                  cursor: 'pointer',
+                  outline: 'none',
+                }}
+              >
+                <option value={3}>3s</option>
+                <option value={5}>5s</option>
+                <option value={10}>10s</option>
+                <option value={30}>30s</option>
+              </select>
+            )}
+
+            <button
+              type="button"
+              onClick={() => fetchResults({ silent: true })}
+              disabled={isRefreshing}
+              title={lastUpdatedAt ? `Last synced ${lastUpdatedAt.toLocaleTimeString()}` : 'Refresh now'}
+              aria-label="Refresh survey results now"
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: '4px',
+                cursor: isRefreshing ? 'wait' : 'pointer',
+                color: liveMode ? '#059669' : '#64748b',
+                display: 'inline-flex',
+                alignItems: 'center',
+                fontSize: '15px',
+              }}
+            >
+              <i className={isRefreshing ? 'ri-loader-4-line ri-spin' : 'ri-refresh-line'} />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={handleDownloadExecutivePdf}
@@ -396,7 +590,311 @@ export const ResultsStats = () => {
             <i className="ri-check-double-line" /> Participation index
           </span>
         </div>
+
+        {(stats.maxResponses || stats.startDate || stats.expires) && (
+          <div className="ls-card">
+            <span style={{ fontSize: '13px', color: 'var(--ls-color-g-600)', textTransform: 'uppercase', fontWeight: 600 }}>
+              Quota &amp; Schedule
+            </span>
+            <div style={{ fontSize: '26px', fontWeight: 700, margin: '6px 0', color: '#5b21b6' }}>
+              {stats.maxResponses ? `${stats.totalResponses} / ${stats.maxResponses}` : stats.active ? 'Open Window' : 'Closed'}
+            </div>
+            <span style={{ fontSize: '12px', color: 'var(--ls-color-g-600)' }}>
+              {stats.expires
+                ? `Deadline: ${new Date(stats.expires).toLocaleDateString()}`
+                : stats.startDate
+                ? `Opened: ${new Date(stats.startDate).toLocaleDateString()}`
+                : stats.active
+                ? 'Accepting responses'
+                : 'Closed at quota cap'}
+            </span>
+          </div>
+        )}
       </div>
+
+      {/* Live Submission Feed Panel (Auto-refresh stream during active sessions) */}
+      {liveMode && (
+        <div
+          className="ls-card"
+          style={{
+            marginBottom: 'var(--ls-space-8)',
+            border: '1px solid #a7f3d0',
+            background: 'linear-gradient(180deg, #f0fdf4 0%, #ffffff 60%)',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
+              marginBottom: '14px',
+              paddingBottom: '12px',
+              borderBottom: '1px solid #d1fae5',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <span className="ls-live-dot" aria-hidden="true" />
+              <h2 style={{ fontSize: '17px', fontWeight: 700, margin: 0, color: '#064e3b' }}>
+                Live Submission Feed
+              </h2>
+              <span
+                className="ls-badge"
+                style={{
+                  backgroundColor: '#d1fae5',
+                  color: '#065f46',
+                  border: '1px solid #6ee7b7',
+                  textTransform: 'none',
+                }}
+              >
+                Auto-refreshing every {pollIntervalSec}s
+              </span>
+              {sessionNewCount > 0 && (
+                <span
+                  className="ls-badge"
+                  style={{
+                    backgroundColor: '#5b21b6',
+                    color: '#ffffff',
+                    textTransform: 'none',
+                  }}
+                >
+                  +{sessionNewCount} new in session
+                </span>
+              )}
+            </div>
+
+            <div style={{ fontSize: '12.5px', color: '#047857', fontWeight: 500 }}>
+              {isRefreshing ? (
+                <span>
+                  <i className="ri-loader-4-line ri-spin" /> Syncing...
+                </span>
+              ) : lastUpdatedAt ? (
+                <span>Last synced at {lastUpdatedAt.toLocaleTimeString()}</span>
+              ) : null}
+            </div>
+          </div>
+
+          {isZk ? (
+            <div>
+              <div style={{ fontSize: '13px', color: '#065f46', marginBottom: zkPulseEvents.length > 0 ? '12px' : 0 }}>
+                <i className="ri-shield-keyhole-line" /> <strong>Zero Knowledge Mode:</strong> Charts and total submission counts refresh live ({stats.totalResponses} total) without correlating voter identities or timestamps to answers.
+              </div>
+              {zkPulseEvents.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {zkPulseEvents.map((ev) => (
+                    <div
+                      key={ev.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '8px 12px',
+                        backgroundColor: '#ffffff',
+                        border: '1px solid #d1fae5',
+                        borderRadius: '8px',
+                        fontSize: '13px',
+                      }}
+                    >
+                      <span style={{ fontWeight: 600, color: '#065f46', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <span className="ls-badge" style={{ backgroundColor: '#10b981', color: '#ffffff', fontSize: '10px', padding: '1px 6px' }}>
+                          NEW
+                        </span>
+                        +{ev.delta} verified secret ballot{ev.delta > 1 ? 's' : ''} tallied (Total: {ev.totalAfter})
+                      </span>
+                      <span style={{ fontSize: '12px', color: '#64748b' }}>
+                        Detected {ev.detectedAt.toLocaleTimeString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : responses.length === 0 ? (
+            <div style={{ fontSize: '13.5px', color: '#64748b', padding: '10px 0' }}>
+              Waiting for incoming submissions... New responses will appear here automatically.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {responses.slice(0, 6).map((r) => {
+                const isNewEntry = newResponseIds.includes(r.id);
+                const answeredCount = Object.values(r.answers || {}).filter(
+                  (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0)
+                ).length;
+                return (
+                  <div
+                    key={r.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '10px',
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      backgroundColor: isNewEntry ? '#ecfdf5' : '#ffffff',
+                      border: `1px solid ${isNewEntry ? '#6ee7b7' : '#e2e8f0'}`,
+                      transition: 'all 0.25s ease',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      {isNewEntry && (
+                        <span className="ls-badge" style={{ backgroundColor: '#10b981', color: '#ffffff', fontSize: '10px', padding: '2px 7px' }}>
+                          NEW
+                        </span>
+                      )}
+                      <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a' }}>
+                        Submission #{r.id}
+                      </span>
+                      {r.voter ? (
+                        <code className="ls-mono-chip" style={{ fontSize: '11.5px' }}>{r.voter.token}</code>
+                      ) : (
+                        <span className="ls-badge ls-badge-secondary" style={{ textTransform: 'none', fontSize: '11px' }}>
+                          Anonymous
+                        </span>
+                      )}
+                      <span style={{ fontSize: '12.5px', color: '#64748b' }}>
+                        {answeredCount} question{answeredCount === 1 ? '' : 's'} answered
+                      </span>
+                    </div>
+
+                    <div style={{ fontSize: '12.5px', color: '#475569', fontWeight: 500 }}>
+                      {new Date(r.submitDate).toLocaleString()}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Question Drop-Off / Funnel Analytics */}
+      {stats.funnelAnalytics && stats.funnelAnalytics.steps?.length > 0 && (
+        <div className="ls-card" style={{ marginBottom: 'var(--ls-space-8)' }}>
+          <div
+            className="ls-card-header"
+            style={{ flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}
+          >
+            <div>
+              <h2 className="ls-card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+                <i className="ri-filter-3-line" style={{ color: '#5b21b6' }} />
+                <span>Question Drop-Off &amp; Funnel Analytics</span>
+              </h2>
+              <p style={{ fontSize: '13px', color: 'var(--ls-color-g-600)', margin: '3px 0 0 0' }}>
+                Per-question reach, answer completion, and participant abandonment points.
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="ls-badge ls-badge-secondary" style={{ textTransform: 'none' }}>
+                Starts: {stats.funnelAnalytics.totalStarts}
+              </span>
+              <span className="ls-badge ls-badge-success" style={{ textTransform: 'none' }}>
+                Completed: {stats.funnelAnalytics.completedSubmissions} ({stats.funnelAnalytics.overallFunnelCompletionRate}%)
+              </span>
+              <span
+                className="ls-badge"
+                style={{
+                  backgroundColor: stats.funnelAnalytics.abandonedSessions > 0 ? '#fef3c7' : '#f1f5f9',
+                  color: stats.funnelAnalytics.abandonedSessions > 0 ? '#92400e' : '#475569',
+                  border: `1px solid ${stats.funnelAnalytics.abandonedSessions > 0 ? '#fde68a' : '#e2e8f0'}`,
+                  textTransform: 'none',
+                }}
+              >
+                Abandoned: {stats.funnelAnalytics.abandonedSessions}
+              </span>
+              {stats.funnelAnalytics.bottleneckQuestion && (
+                <span
+                  className="ls-badge"
+                  style={{
+                    backgroundColor: '#fef2f2',
+                    color: '#991b1b',
+                    border: '1px solid #fecaca',
+                    textTransform: 'none',
+                  }}
+                >
+                  <i className="ri-alert-line" /> Highest Drop-Off: Q{stats.funnelAnalytics.bottleneckQuestion.questionNumber} ({stats.funnelAnalytics.bottleneckQuestion.dropOffRate}%)
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="ls-table-container" style={{ border: 'none' }}>
+            <table className="ls-table">
+              <thead>
+                <tr>
+                  <th style={{ width: '70px' }}>Step</th>
+                  <th>Question</th>
+                  <th style={{ minWidth: '180px' }}>Funnel Reach</th>
+                  <th style={{ textAlign: 'center' }}>Answered</th>
+                  <th style={{ textAlign: 'center' }}>Abandoned Here</th>
+                  <th style={{ textAlign: 'right' }}>Drop-Off Rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.funnelAnalytics.steps.map((stepItem) => {
+                  const isHighDrop = stepItem.dropOffRate >= 15 && stepItem.droppedCount > 0;
+                  const isWarnDrop = stepItem.dropOffRate > 0 && stepItem.dropOffRate < 15;
+                  return (
+                    <tr key={stepItem.questionId}>
+                      <td style={{ fontWeight: 700, color: '#5b21b6' }}>
+                        Q{stepItem.questionNumber}
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '13.5px' }}>
+                          {stepItem.text}
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                          {stepItem.mandatory ? 'Mandatory' : 'Optional'}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px', color: '#475569' }}>
+                          <span>{stepItem.reachedCount} reached</span>
+                          <span style={{ fontWeight: 600 }}>{stepItem.reachRate}%</span>
+                        </div>
+                        <div style={{ width: '100%', height: '8px', backgroundColor: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden' }}>
+                          <div
+                            style={{
+                              width: `${stepItem.reachRate}%`,
+                              height: '100%',
+                              backgroundColor: '#5b21b6',
+                              borderRadius: '9999px',
+                              transition: 'width 0.35s ease',
+                            }}
+                          />
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'center', fontWeight: 600, fontSize: '13px', color: '#0f172a' }}>
+                        {stepItem.answeredCount}{' '}
+                        <span style={{ fontWeight: 400, color: '#64748b' }}>({stepItem.completionRate}%)</span>
+                      </td>
+                      <td style={{ textAlign: 'center', fontWeight: 600, fontSize: '13px', color: stepItem.droppedCount > 0 ? '#b45309' : '#64748b' }}>
+                        {stepItem.droppedCount}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <span
+                          className="ls-badge"
+                          style={{
+                            backgroundColor: isHighDrop ? '#fef2f2' : isWarnDrop ? '#fffbeb' : '#f1f5f9',
+                            color: isHighDrop ? '#991b1b' : isWarnDrop ? '#92400e' : '#475569',
+                            border: `1px solid ${isHighDrop ? '#fecaca' : isWarnDrop ? '#fde68a' : '#e2e8f0'}`,
+                            textTransform: 'none',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {stepItem.dropOffRate}%
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Question Distributions */}
       <h2 style={{ fontSize: 'var(--ls-font-size-xl)', marginBottom: 'var(--ls-space-4)' }}>

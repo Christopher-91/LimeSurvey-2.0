@@ -8,11 +8,12 @@ export class StatsService {
       where: { id: sId },
       include: {
         questions: {
-          where: { deletedAt: null },
+          where: { groupId: null, deletedAt: null },
           orderBy: { sortOrder: 'asc' },
           include: { options: { orderBy: { sortOrder: 'asc' } } },
         },
         groups: {
+          orderBy: { sortOrder: 'asc' },
           include: {
             questions: {
               where: { deletedAt: null },
@@ -254,9 +255,106 @@ export class StatsService {
       };
     });
 
+    // =========================================================================
+    // Question Drop-Off / Funnel Analytics (Anonymous & ZK-safe)
+    // =========================================================================
+    const funnelQuestions = allQuestions.filter((q) => !q.settings?.isGroupHeader);
+    const sessions = await prisma.surveySession.findMany({
+      where: { surveyId: sId },
+      select: {
+        reachedQuestionIdx: true,
+        answeredCodes: true,
+        completed: true,
+      },
+    });
+
+    const abandonedSessions = sessions.filter((s) => !s.completed);
+    const completedSubmissions = responses.length;
+    const totalStarts = abandonedSessions.length + completedSubmissions;
+
+    const normalizedAbandoned = abandonedSessions.map((s) => {
+      const codesSet = new Set(Array.isArray(s.answeredCodes) ? s.answeredCodes.map(String) : []);
+      let maxAnsweredIdx = -1;
+      funnelQuestions.forEach((fq, fIdx) => {
+        if (codesSet.has(fq.code) || codesSet.has(String(fq.id))) {
+          maxAnsweredIdx = fIdx;
+        }
+      });
+      const maxIdx = Math.max(0, funnelQuestions.length - 1);
+      const furthestIdx = Math.min(maxIdx, Math.max(s.reachedQuestionIdx || 0, maxAnsweredIdx));
+      return {
+        codesSet,
+        furthestIdx,
+      };
+    });
+
+    const funnelSteps = funnelQuestions.map((q, idx) => {
+      const abandonedReached = normalizedAbandoned.filter((s) => s.furthestIdx >= idx).length;
+      const reachedCount = completedSubmissions + abandonedReached;
+
+      const completedAnswered = responses.filter((r) => {
+        const val = r.answers?.[q.code] ?? r.answers?.[q.id];
+        return val !== undefined && val !== null && val !== '' && !(Array.isArray(val) && val.length === 0);
+      }).length;
+      const abandonedAnswered = normalizedAbandoned.filter(
+        (s) => s.codesSet.has(q.code) || s.codesSet.has(String(q.id))
+      ).length;
+      const answeredCount = completedAnswered + abandonedAnswered;
+
+      const droppedCount = normalizedAbandoned.filter((s) => s.furthestIdx === idx).length;
+      const dropOffRate = reachedCount > 0 ? Math.round((droppedCount / reachedCount) * 100) : 0;
+      const completionRate = reachedCount > 0 ? Math.round((answeredCount / reachedCount) * 100) : 0;
+      const reachRate = totalStarts > 0 ? Math.round((reachedCount / totalStarts) * 100) : 0;
+
+      return {
+        questionId: q.id,
+        questionNumber: idx + 1,
+        code: q.code,
+        text: q.text,
+        type: q.type,
+        mandatory: Boolean(q.mandatory),
+        reachedCount,
+        answeredCount,
+        droppedCount,
+        dropOffRate,
+        completionRate,
+        reachRate,
+      };
+    });
+
+    let bottleneckQuestion = null;
+    for (const stepItem of funnelSteps) {
+      if (
+        stepItem.droppedCount > 0 &&
+        (!bottleneckQuestion ||
+          stepItem.droppedCount > bottleneckQuestion.droppedCount ||
+          (stepItem.droppedCount === bottleneckQuestion.droppedCount &&
+            stepItem.dropOffRate > bottleneckQuestion.dropOffRate))
+      ) {
+        bottleneckQuestion = {
+          questionNumber: stepItem.questionNumber,
+          code: stepItem.code,
+          text: stepItem.text,
+          droppedCount: stepItem.droppedCount,
+          dropOffRate: stepItem.dropOffRate,
+        };
+      }
+    }
+
+    const overallFunnelCompletionRate =
+      totalStarts > 0
+        ? Math.round((completedSubmissions / totalStarts) * 100)
+        : completedSubmissions > 0
+        ? 100
+        : 0;
+
     return {
       surveyId: survey.id,
       title: survey.title,
+      active: Boolean(survey.active),
+      startDate: survey.startDate,
+      expires: survey.expires,
+      maxResponses: survey.maxResponses ?? null,
       zeroKnowledgeEnabled: Boolean(survey.zeroKnowledgeEnabled),
       totalResponses: responses.length,
       totalVoters: survey._count.voters,
@@ -264,7 +362,19 @@ export class StatsService {
         survey._count.voters > 0
           ? Math.round((responses.length / survey._count.voters) * 100)
           : 100,
+      latestSubmissionAt:
+        !survey.zeroKnowledgeEnabled && responses[0]?.submitDate
+          ? responses[0].submitDate
+          : null,
       questions: questionStats,
+      funnelAnalytics: {
+        totalStarts,
+        completedSubmissions,
+        abandonedSessions: abandonedSessions.length,
+        overallFunnelCompletionRate,
+        bottleneckQuestion,
+        steps: funnelSteps,
+      },
     };
   }
 }

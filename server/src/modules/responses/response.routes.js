@@ -4,6 +4,9 @@ import { ResponseController } from './response.controller.js';
 
 const router = Router();
 
+// Record anonymous question progress / drop-off telemetry
+router.post('/surveys/:surveyId/progress', ResponseController.recordProgress);
+
 // Submit response (Public or Token-authenticated Voter)
 router.post('/surveys/:surveyId/responses', ResponseController.submitResponse);
 

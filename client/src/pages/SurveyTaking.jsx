@@ -864,6 +864,28 @@ export const SurveyTaking = () => {
   const [isCompleted, setIsCompleted] = useState(false);
   const [selectedLang, setSelectedLang] = useState('en');
   const [tokenSchedule, setTokenSchedule] = useState(null);
+  const [surveySchedule, setSurveySchedule] = useState(null);
+
+  const sessionKeyRef = useRef('');
+  const furthestIdxRef = useRef(0);
+  const progressTimerRef = useRef(null);
+
+  if (!sessionKeyRef.current && id) {
+    try {
+      const storageKey = `ls_funnel_sess_${id}`;
+      let saved = sessionStorage.getItem(storageKey);
+      if (!saved) {
+        saved =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        sessionStorage.setItem(storageKey, saved);
+      }
+      sessionKeyRef.current = saved;
+    } catch {
+      sessionKeyRef.current = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+  }
 
   useEffect(() => {
     const fetchSurveyToTake = async () => {
@@ -873,6 +895,9 @@ export const SurveyTaking = () => {
         if (res.success && res.data.survey) {
           const s = res.data.survey;
           setSurvey(s);
+          if (res.data.surveySchedule) {
+            setSurveySchedule(res.data.surveySchedule);
+          }
           if (res.data.tokenSchedule) {
             setTokenSchedule(res.data.tokenSchedule);
           }
@@ -943,11 +968,54 @@ export const SurveyTaking = () => {
     }
   }, [selectedLang, survey]);
 
+  const realQuestions = questions.filter((q) => !q.settings?.isGroupHeader);
+  const isSurveyScheduleBlocked = Boolean(surveySchedule && !surveySchedule.isOpen);
+
+  const sendFunnelProgress = (nextIdx, nextAnswers) => {
+    if (!survey || isCompleted || isSurveyScheduleBlocked || !sessionKeyRef.current) return;
+    if (nextIdx > furthestIdxRef.current) {
+      furthestIdxRef.current = nextIdx;
+    }
+    if (progressTimerRef.current) {
+      clearTimeout(progressTimerRef.current);
+    }
+    progressTimerRef.current = setTimeout(() => {
+      const answeredCodes = realQuestions
+        .filter((rq) => {
+          const val = nextAnswers?.[rq.code];
+          return val !== undefined && val !== null && val !== '' && !(Array.isArray(val) && val.length === 0);
+        })
+        .map((rq) => rq.code);
+
+      apiClient
+        .post(`/surveys/${id}/progress`, {
+          sessionKey: sessionKeyRef.current,
+          reachedQuestionIdx: furthestIdxRef.current,
+          answeredCodes,
+        })
+        .catch(() => {});
+    }, 350);
+  };
+
+  useEffect(() => {
+    if (survey && !isCompleted && !isSurveyScheduleBlocked && realQuestions.length > 0) {
+      sendFunnelProgress(0, answers);
+    }
+    return () => {
+      if (progressTimerRef.current) clearTimeout(progressTimerRef.current);
+    };
+  }, [survey?.id, isSurveyScheduleBlocked]);
+
   const handleAnswerChange = (qCode, value) => {
-    setAnswers((prev) => ({
-      ...prev,
+    const qRealIdx = realQuestions.findIndex((rq) => rq.code === qCode);
+    const updatedAnswers = {
+      ...answers,
       [qCode]: value,
-    }));
+    };
+    setAnswers(updatedAnswers);
+    if (qRealIdx >= 0) {
+      sendFunnelProgress(qRealIdx, updatedAnswers);
+    }
     if (errors[qCode]) {
       setErrors((prev) => {
         const copy = { ...prev };
@@ -986,6 +1054,10 @@ export const SurveyTaking = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSurveyScheduleBlocked) {
+      showToast(surveySchedule.message || 'This survey is currently closed.', 'error');
+      return;
+    }
     if (tokenSchedule && tokenSchedule.status !== 'active') {
       showToast(tokenSchedule.message, 'error');
       return;
@@ -1000,9 +1072,13 @@ export const SurveyTaking = () => {
       const res = await apiClient.post(`/surveys/${id}/responses`, {
         answers,
         token: token || undefined,
+        sessionKey: sessionKeyRef.current || undefined,
       });
 
       if (res.success) {
+        try {
+          sessionStorage.removeItem(`ls_funnel_sess_${id}`);
+        } catch {}
         setIsCompleted(true);
         showToast(getUiText('success_message', selectedLang), 'success');
       }
@@ -1220,6 +1296,83 @@ export const SurveyTaking = () => {
           </div>
         )}
 
+        {surveySchedule && (surveySchedule.expires || surveySchedule.maxResponses) && surveySchedule.isOpen && (
+          <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '12.5px', color: '#475569' }}>
+            {surveySchedule.expires && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#f8fafc', padding: '4px 10px', borderRadius: '9999px', border: '1px solid #e2e8f0' }}>
+                <i className="ri-calendar-close-line" style={{ color: '#64748b' }} />
+                <span>Closes: <strong>{new Date(surveySchedule.expires).toLocaleString()}</strong></span>
+              </span>
+            )}
+            {surveySchedule.maxResponses && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#f5f3ff', padding: '4px 10px', borderRadius: '9999px', border: '1px solid #ddd6fe', color: '#5b21b6' }}>
+                <i className="ri-group-line" />
+                <span>
+                  Quota: <strong>{surveySchedule.responseCount || 0} / {surveySchedule.maxResponses}</strong> responses
+                </span>
+              </span>
+            )}
+          </div>
+        )}
+
+        {isSurveyScheduleBlocked && (
+          <div
+            role="alert"
+            style={{
+              marginTop: '16px',
+              padding: '16px 18px',
+              borderRadius: '10px',
+              border: surveySchedule.status === 'scheduled' ? '1px solid #f59e0b' : '1px solid #ef4444',
+              backgroundColor: surveySchedule.status === 'scheduled' ? '#fffbeb' : '#fef2f2',
+              color: surveySchedule.status === 'scheduled' ? '#92400e' : '#991b1b',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '12px',
+            }}
+          >
+            <i
+              className={
+                surveySchedule.status === 'scheduled'
+                  ? 'ri-calendar-schedule-line'
+                  : surveySchedule.status === 'quota_reached'
+                  ? 'ri-user-received-line'
+                  : 'ri-lock-line'
+              }
+              style={{ fontSize: '22px', flexShrink: 0, marginTop: '2px' }}
+            />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 700, fontSize: '15px' }}>
+                {surveySchedule.status === 'scheduled' && 'Survey Scheduled — Not Yet Open'}
+                {surveySchedule.status === 'expired' && 'Survey Deadline Passed'}
+                {surveySchedule.status === 'quota_reached' && 'Survey Closed — Response Quota Reached'}
+                {surveySchedule.status === 'closed' && 'Survey Currently Closed'}
+              </div>
+              <div style={{ fontSize: '13.5px', marginTop: '4px', lineHeight: 1.5 }}>
+                {surveySchedule.message}
+              </div>
+              {(surveySchedule.startDate || surveySchedule.expires) && (
+                <div style={{ fontSize: '12px', marginTop: '8px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontWeight: 500 }}>
+                  {surveySchedule.startDate && (
+                    <span>
+                      <i className="ri-calendar-event-line" /> <strong>Opens:</strong> {new Date(surveySchedule.startDate).toLocaleString()}
+                    </span>
+                  )}
+                  {surveySchedule.expires && (
+                    <span>
+                      <i className="ri-timer-line" /> <strong>Deadline:</strong> {new Date(surveySchedule.expires).toLocaleString()}
+                    </span>
+                  )}
+                </div>
+              )}
+              <div style={{ marginTop: '12px' }}>
+                <Link to="/" className="ls-btn ls-btn-outline ls-btn-sm" style={{ borderRadius: '9999px' }}>
+                  Back to Public Surveys
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+
         {tokenSchedule && (
           <div
             style={{
@@ -1289,6 +1442,7 @@ export const SurveyTaking = () => {
       </div>
 
       {/* Questionnaire Form */}
+      {!isSurveyScheduleBlocked && (
       <form onSubmit={handleSubmit} noValidate>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {questions.map((rawQ, idx) => {
@@ -1321,10 +1475,14 @@ export const SurveyTaking = () => {
               );
             }
 
+            const qRealIdx = realQuestions.findIndex((rq) => rq.id === rawQ.id || rq.code === rawQ.code);
+
             return (
               <div
                 key={q.id || idx}
                 className="ls-card"
+                onFocus={() => qRealIdx >= 0 && sendFunnelProgress(qRealIdx, answers)}
+                onClick={() => qRealIdx >= 0 && sendFunnelProgress(qRealIdx, answers)}
                 style={{
                   borderLeft: errors[q.code] ? '4px solid var(--ls-color-danger)' : undefined,
                   transition: 'border 0.2s',
@@ -2046,6 +2204,7 @@ export const SurveyTaking = () => {
           )}
         </div>
       </form>
+      )}
     </div>
   );
 };
