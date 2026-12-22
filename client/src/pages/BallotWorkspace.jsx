@@ -57,6 +57,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
   const [isAdjudicating, setIsAdjudicating] = useState(false);
   const [previewUpload, setPreviewUpload] = useState(null);
   const [editingPartyIdx, setEditingPartyIdx] = useState(null);
+  const [isPublishing, setIsPublishing] = useState(false);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -284,6 +285,40 @@ export const BallotWorkspace = ({ initialTab = null }) => {
       }
     } catch (err) {
       showToast(err.message || 'Failed to remove upload.', 'error');
+    }
+  };
+
+  const handleTogglePublish = async (nextPublish) => {
+    if (!details?.election?.id || isPublishing) return;
+    setIsPublishing(true);
+    try {
+      const res = await apiClient.patch(`/ballots/${details.election.id}/publish`, {
+        publish: nextPublish,
+      });
+      if (res.success && res.data) {
+        setDetails(res.data);
+        showToast(
+          nextPublish
+            ? 'Certified election results published to public read-only link!'
+            : 'Election results unpublished. You may now modify or upload batches.',
+          'success'
+        );
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to update public results status.', 'error');
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const handleCopyPublicLink = async () => {
+    if (!election?.electionCode) return;
+    const url = `${window.location.origin}/ballots/results/${election.electionCode}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('Public results link copied to clipboard.', 'success');
+    } catch {
+      showToast(`Public link: ${url}`, 'info');
     }
   };
 
@@ -919,10 +954,41 @@ export const BallotWorkspace = ({ initialTab = null }) => {
               </div>
 
               {/* Dropzone */}
+              {election.status === 'CLOSED' && (
+                <div
+                  role="status"
+                  style={{
+                    marginBottom: '16px',
+                    padding: '12px 16px',
+                    borderRadius: '10px',
+                    backgroundColor: '#ecfdf5',
+                    border: '1px solid #6ee7b7',
+                    color: '#065f46',
+                    fontSize: '13px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '10px',
+                  }}
+                >
+                  <span>
+                    <i className="ri-verified-badge-line" /> <strong>Certified Results Published:</strong> Ballot uploads are locked while public results are certified.
+                  </span>
+                  <button
+                    type="button"
+                    className="ls-btn ls-btn-outline ls-btn-sm"
+                    onClick={() => setStep(4)}
+                    style={{ borderRadius: '9999px' }}
+                  >
+                    Manage Certification in Step 4 &rarr;
+                  </button>
+                </div>
+              )}
               <div
                 role="button"
                 tabIndex={0}
-                onClick={() => !isUploading && fileInputRef.current?.click()}
+                onClick={() => !isUploading && election.status !== 'CLOSED' && fileInputRef.current?.click()}
                 onKeyDown={(e) => {
                   if ((e.key === 'Enter' || e.key === ' ') && !isUploading) {
                     e.preventDefault();
@@ -1214,6 +1280,148 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                 {summary.isOfficial ? 'Official Final Tally' : summary.pendingAdjudication > 0 ? 'Unofficial until resolved' : 'Awaiting ballots'}
               </span>
             </div>
+          </div>
+
+          {/* Public Read-Only Certified Results Publishing Panel */}
+          <div
+            className="ls-card"
+            style={{
+              border: election.resultsPublished ? '1.5px solid #10b981' : '1px solid #e2e8f0',
+              background: election.resultsPublished
+                ? 'linear-gradient(180deg, #ecfdf5 0%, #ffffff 70%)'
+                : '#ffffff',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                flexWrap: 'wrap',
+                gap: '16px',
+              }}
+            >
+              <div style={{ flex: '1 1 380px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                  <h2 className="ls-card-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <i
+                      className={election.resultsPublished ? 'ri-verified-badge-fill' : 'ri-global-line'}
+                      style={{ color: election.resultsPublished ? '#059669' : '#6d28d9' }}
+                    />
+                    <span>
+                      {election.resultsPublished
+                        ? 'Certified Election Results Published'
+                        : 'Publish Certified Results to Public Portal'}
+                    </span>
+                  </h2>
+                  {election.resultsPublished && (
+                    <span className="ls-badge ls-badge-success" style={{ textTransform: 'none' }}>
+                      Live Public Link
+                    </span>
+                  )}
+                </div>
+                <p style={{ fontSize: '13.5px', color: '#475569', margin: 0, lineHeight: 1.5 }}>
+                  {election.resultsPublished
+                    ? `Certified${election.certifiedAt ? ` on ${new Date(election.certifiedAt).toLocaleString()}` : ''}${election.certifiedBy ? ` by ${election.certifiedBy}` : ''}. Observers and voters can verify tallies, ZKP audit status, and the SHA-256 batch manifest.`
+                    : 'Make official party tallies, ZKP audit status, and the SHA-256 ballot batch manifest accessible via a public read-only observer link.'}
+                </p>
+                {summary.manifestDigest && (
+                  <div style={{ marginTop: '8px', fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <span>Manifest Root SHA-256:</span>
+                    <code className="ls-mono-chip" style={{ fontSize: '11px' }} title={summary.manifestDigest}>
+                      {summary.manifestDigest.slice(0, 20)}...
+                    </code>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                {election.resultsPublished ? (
+                  <>
+                    <button
+                      type="button"
+                      className="ls-btn ls-btn-outline ls-btn-sm"
+                      onClick={handleCopyPublicLink}
+                      style={{ borderRadius: '9999px' }}
+                    >
+                      <i className="ri-file-copy-line" /> Copy Public Link
+                    </button>
+                    <Link
+                      to={`/ballots/results/${election.electionCode}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ls-btn ls-btn-primary ls-btn-sm"
+                      style={{ borderRadius: '9999px', backgroundColor: '#059669', borderColor: '#059669' }}
+                    >
+                      <i className="ri-external-link-line" /> Open Public Page
+                    </Link>
+                    <button
+                      type="button"
+                      className="ls-btn ls-btn-outline ls-btn-sm"
+                      disabled={isPublishing}
+                      onClick={() => handleTogglePublish(false)}
+                      style={{ borderRadius: '9999px', color: '#b45309', borderColor: '#fde68a' }}
+                    >
+                      {isPublishing ? 'Updating...' : 'Unpublish'}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="ls-btn ls-btn-primary"
+                    disabled={!summary.isOfficial || isPublishing}
+                    onClick={() => handleTogglePublish(true)}
+                    style={{
+                      borderRadius: '9999px',
+                      backgroundColor: summary.isOfficial ? '#6d28d9' : '#94a3b8',
+                      borderColor: summary.isOfficial ? '#6d28d9' : '#94a3b8',
+                    }}
+                  >
+                    {isPublishing ? (
+                      <>
+                        <i className="ri-loader-4-line ri-spin" /> Publishing...
+                      </>
+                    ) : (
+                      <>
+                        <i className="ri-verified-badge-line" /> Certify &amp; Publish Public Results
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {election.resultsPublished && (
+              <div
+                style={{
+                  marginTop: '14px',
+                  padding: '10px 14px',
+                  borderRadius: '10px',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #a7f3d0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                  fontSize: '12.5px',
+                }}
+              >
+                <span style={{ color: '#065f46', fontWeight: 600 }}>Public Read-Only Observer URL:</span>
+                <code style={{ color: '#0f172a', wordBreak: 'break-all' }}>
+                  {`${typeof window !== 'undefined' ? window.location.origin : ''}/ballots/results/${election.electionCode}`}
+                </code>
+              </div>
+            )}
+
+            {!election.resultsPublished && !summary.isOfficial && (
+              <div style={{ marginTop: '10px', fontSize: '12.5px', color: '#b45309' }}>
+                <i className="ri-information-line" />{' '}
+                {summary.totalBallotsCast === 0
+                  ? 'Upload and count at least one ballot batch in Step 3 before publishing.'
+                  : `Resolve ${summary.pendingAdjudication} pending adjudication item(s) in Step 3 before certifying and publishing.`}
+              </div>
+            )}
           </div>
 
           {/* Official Party Tally Breakdown */}

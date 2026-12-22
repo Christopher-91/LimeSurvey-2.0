@@ -26,10 +26,16 @@ const upload = multer({
 
 const adminOnly = [authenticate, requireRole('admin', 'superadmin')];
 
+// Public Read-Only Certified Election Results (must stay above /:id)
+router.get('/public', BallotController.listPublicPublished);
+router.get('/public/:code', BallotController.getPublicResults);
+router.get('/public/:code/export', BallotController.exportPublicTally);
+
 router.get('/jurisdictions', ...adminOnly, BallotController.getJurisdictions);
 router.post('/', ...adminOnly, BallotController.create);
 router.get('/', ...adminOnly, BallotController.list);
 router.get('/:id', ...adminOnly, BallotController.getDetails);
+router.patch('/:id/publish', ...adminOnly, BallotController.publishResults);
 router.delete('/:id', ...adminOnly, BallotController.deleteElection);
 router.get('/:id/template', ...adminOnly, BallotController.downloadTemplate);
 router.post('/:id/upload', ...adminOnly, upload.array('ballots', 25), BallotController.uploadBallots);

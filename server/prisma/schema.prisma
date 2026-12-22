@@ -249,6 +249,9 @@ model BallotElection {
   maxSelections        Int            @default(1) @map("max_selections")
   zeroKnowledgeEnabled Boolean        @default(false) @map("zero_knowledge_enabled")
   status               String         @default("READY_FOR_UPLOAD") @db.VarChar(32) // "DRAFT" | "READY_FOR_UPLOAD" | "CLOSED"
+  resultsPublished     Boolean        @default(false) @map("results_published")
+  certifiedAt          DateTime?      @map("certified_at")
+  certifiedBy          String?        @map("certified_by") @db.VarChar(128)
   createdBy            Int?           @map("created_by")
   createdAt            DateTime       @default(now()) @map("created_at")
 

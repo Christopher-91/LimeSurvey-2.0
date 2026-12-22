@@ -283,6 +283,59 @@ describe('Ballot Voting & Tabulation Module', () => {
       expect(pngRes.body.data.processedUploads).toHaveLength(1);
       expect(pngRes.body.data.summary.pendingAdjudication).toBeGreaterThanOrEqual(2);
 
+      const elCode = detailsRes.body.data.election.electionCode;
+
+      // Publishing must be blocked while adjudications remain pending
+      const blockedPublishRes = await request(app)
+        .patch(`/api/v1/ballots/${electionId}/publish`)
+        .set('Authorization', authHeader)
+        .send({ publish: true });
+      expect(blockedPublishRes.status).toBe(400);
+
+      // Resolve all remaining queue items so tally becomes official
+      for (const qItem of pngRes.body.data.reviewQueue) {
+        await request(app)
+          .patch(`/api/v1/ballots/${electionId}/votes/${qItem.id}/adjudicate`)
+          .set('Authorization', authHeader)
+          .send({ action: 'UNDERVOTE' });
+      }
+
+      // Now publish certified results
+      const publishRes = await request(app)
+        .patch(`/api/v1/ballots/${electionId}/publish`)
+        .set('Authorization', authHeader)
+        .send({ publish: true });
+      expect(publishRes.status).toBe(200);
+      expect(publishRes.body.data.election.resultsPublished).toBe(true);
+      expect(publishRes.body.data.election.status).toBe('CLOSED');
+
+      // Unauthenticated public observers can list and inspect read-only certified results
+      const pubListRes = await request(app).get('/api/v1/ballots/public');
+      expect(pubListRes.status).toBe(200);
+      expect(pubListRes.body.data.elections.some((e) => e.electionCode === elCode)).toBe(true);
+
+      const pubDetailRes = await request(app).get(`/api/v1/ballots/public/${elCode}`);
+      expect(pubDetailRes.status).toBe(200);
+      expect(pubDetailRes.body.data.election.resultsPublished).toBe(true);
+      expect(pubDetailRes.body.data.zkpAudit.manifestDigest).toMatch(/^[a-f0-9]{64}$/);
+      expect(pubDetailRes.body.data.batchManifest.length).toBeGreaterThanOrEqual(1);
+      expect(pubDetailRes.body.data.batchManifest[0].rawExtractedText).toBeUndefined();
+
+      const pubCsvRes = await request(app).get(`/api/v1/ballots/public/${elCode}/export?format=csv`);
+      expect(pubCsvRes.status).toBe(200);
+      expect(pubCsvRes.text).toContain('OFFICIAL ELECTION TALLY REPORT');
+
+      // Unpublishing hides the public results endpoint cleanly (404)
+      const unpublishRes = await request(app)
+        .patch(`/api/v1/ballots/${electionId}/publish`)
+        .set('Authorization', authHeader)
+        .send({ publish: false });
+      expect(unpublishRes.status).toBe(200);
+      expect(unpublishRes.body.data.election.resultsPublished).toBe(false);
+
+      const hiddenAfterUnpublish = await request(app).get(`/api/v1/ballots/public/${elCode}`);
+      expect(hiddenAfterUnpublish.status).toBe(404);
+
       // Delete the election via HTTP DELETE endpoint and confirm 404 afterwards
       const delRes = await request(app)
         .delete(`/api/v1/ballots/${electionId}`)

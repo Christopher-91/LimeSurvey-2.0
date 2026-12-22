@@ -140,4 +140,53 @@ export class BallotController {
       next(error);
     }
   }
+
+  static async publishResults(req, res, next) {
+    try {
+      const publish = req.body?.publish !== false;
+      const data = await BallotService.publishResults(req.params.id, publish, req.user);
+      res.status(200).json({
+        success: true,
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async listPublicPublished(req, res, next) {
+    try {
+      const elections = await BallotService.listPublicPublished();
+      res.status(200).json({
+        success: true,
+        data: { elections },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async getPublicResults(req, res, next) {
+    try {
+      const data = await BallotService.getPublicResults(req.params.code);
+      res.status(200).json({
+        success: true,
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async exportPublicTally(req, res, next) {
+    try {
+      const format = req.query.format || 'csv';
+      const result = await BallotService.exportPublicTallyReport(req.params.code, format);
+      res.setHeader('Content-Type', result.contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+      return res.send(result.buffer);
+    } catch (error) {
+      next(error);
+    }
+  }
 }

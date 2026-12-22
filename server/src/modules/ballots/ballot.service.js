@@ -36,6 +36,17 @@ function getCountryCode(countryName) {
   return String(countryName || 'EL').slice(0, 2).toUpperCase();
 }
 
+function computeManifestDigest(electionCode, validVotes, uploads = []) {
+  const sortedHashes = [...uploads]
+    .sort((a, b) => a.id - b.id)
+    .map((u) => `${u.sha256Hash}:${u.ballotsExtracted || 0}`)
+    .join('|');
+  return crypto
+    .createHash('sha256')
+    .update(`${electionCode}|${validVotes}|${sortedHashes}`)
+    .digest('hex');
+}
+
 export class BallotService {
   static getJurisdictions() {
     return JURISDICTIONS_DATASET;
@@ -358,6 +369,9 @@ export class BallotService {
         maxSelections: election.maxSelections,
         zeroKnowledgeEnabled: election.zeroKnowledgeEnabled,
         status: election.status,
+        resultsPublished: Boolean(election.resultsPublished),
+        certifiedAt: election.certifiedAt,
+        certifiedBy: election.certifiedBy,
         createdAt: election.createdAt,
         creator: election.creator,
       },
@@ -370,6 +384,11 @@ export class BallotService {
         pendingAdjudication,
         isOfficial: pendingAdjudication === 0 && Number(summaryRow.totalBallotsCast || 0) > 0,
         leadingPartyId,
+        manifestDigest: computeManifestDigest(
+          election.electionCode,
+          validVotesTotal,
+          uploadsWithStatus
+        ),
       },
       partyTally,
       uploads: uploadsWithStatus,
@@ -781,6 +800,17 @@ export class BallotService {
       },
     });
 
+    // Any ballot tally change invalidates prior certification until republished
+    await prisma.ballotElection.updateMany({
+      where: { id: eId, resultsPublished: true },
+      data: {
+        resultsPublished: false,
+        certifiedAt: null,
+        certifiedBy: null,
+        status: 'READY_FOR_UPLOAD',
+      },
+    });
+
     if (adminUser) {
       await AuditService.log({
         userId: adminUser.id,
@@ -820,7 +850,252 @@ export class BallotService {
     }
 
     await prisma.ballotUpload.delete({ where: { id: uId } });
+    await prisma.ballotElection.updateMany({
+      where: { id: eId, resultsPublished: true },
+      data: {
+        resultsPublished: false,
+        certifiedAt: null,
+        certifiedBy: null,
+        status: 'READY_FOR_UPLOAD',
+      },
+    });
     return this.getElectionDetails(eId);
+  }
+
+  static async publishResults(electionId, publish = true, adminUser = null) {
+    const details = await this.getElectionDetails(electionId);
+    const eId = details.election.id;
+    const shouldPublish = Boolean(publish);
+
+    if (shouldPublish) {
+      if (details.summary.totalBallotsCast === 0) {
+        const err = new Error('At least one ballot must be tabulated before publishing certified results.');
+        err.statusCode = 400;
+        throw err;
+      }
+      if (details.summary.pendingAdjudication > 0) {
+        const err = new Error(
+          `Resolve all ${details.summary.pendingAdjudication} pending adjudication item(s) before publishing certified results.`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const certifierName = adminUser?.fullName || adminUser?.username || 'Administrator';
+      await prisma.ballotElection.update({
+        where: { id: eId },
+        data: {
+          resultsPublished: true,
+          certifiedAt: new Date(),
+          certifiedBy: certifierName,
+          status: 'CLOSED',
+        },
+      });
+
+      if (adminUser) {
+        await AuditService.log({
+          userId: adminUser.id,
+          username: adminUser.username,
+          email: adminUser.email,
+          fullName: adminUser.fullName,
+          action: 'BALLOT_RESULTS_PUBLISHED',
+          details: {
+            ballotElectionId: eId,
+            electionCode: details.election.electionCode,
+            totalBallotsCast: details.summary.totalBallotsCast,
+            validVotes: details.summary.validVotes,
+            manifestDigest: details.summary.manifestDigest,
+          },
+        });
+      }
+    } else {
+      await prisma.ballotElection.update({
+        where: { id: eId },
+        data: {
+          resultsPublished: false,
+          certifiedAt: null,
+          certifiedBy: null,
+          status: 'READY_FOR_UPLOAD',
+        },
+      });
+
+      if (adminUser) {
+        await AuditService.log({
+          userId: adminUser.id,
+          username: adminUser.username,
+          email: adminUser.email,
+          fullName: adminUser.fullName,
+          action: 'BALLOT_RESULTS_UNPUBLISHED',
+          details: {
+            ballotElectionId: eId,
+            electionCode: details.election.electionCode,
+          },
+        });
+      }
+    }
+
+    return this.getElectionDetails(eId);
+  }
+
+  static async listPublicPublished() {
+    const elections = await prisma.ballotElection.findMany({
+      where: { resultsPublished: true },
+      orderBy: [{ certifiedAt: 'desc' }, { createdAt: 'desc' }],
+      include: {
+        parties: { orderBy: { displayOrder: 'asc' } },
+        _count: { select: { uploads: true } },
+      },
+    });
+
+    if (elections.length === 0) {
+      return [];
+    }
+
+    const ids = elections.map((e) => e.id);
+    const voteCounts = await prisma.$queryRaw`
+      SELECT
+        ballot_election_id AS "electionId",
+        party_id AS "partyId",
+        COUNT(*)::int AS "votes"
+      FROM ballot_votes
+      WHERE ballot_election_id = ANY(${ids}::int[])
+        AND status IN ('COUNTED', 'ADJUDICATED_VALID')
+        AND party_id IS NOT NULL
+      GROUP BY ballot_election_id, party_id
+    `;
+
+    const ballotTotals = await prisma.$queryRaw`
+      SELECT
+        ballot_election_id AS "electionId",
+        COUNT(DISTINCT (ballot_upload_id::text || '-' || row_index::text))::int AS "totalBallotsCast",
+        COUNT(*) FILTER (WHERE status IN ('COUNTED', 'ADJUDICATED_VALID'))::int AS "validVotes"
+      FROM ballot_votes
+      WHERE ballot_election_id = ANY(${ids}::int[])
+      GROUP BY ballot_election_id
+    `;
+
+    const totalsMap = new Map(ballotTotals.map((r) => [Number(r.electionId), r]));
+    const partyVotesMap = new Map();
+    for (const row of voteCounts) {
+      partyVotesMap.set(`${row.electionId}:${row.partyId}`, Number(row.votes));
+    }
+
+    return elections.map((el) => {
+      const tot = totalsMap.get(el.id) || { totalBallotsCast: 0, validVotes: 0 };
+      const validVotes = Number(tot.validVotes || 0);
+      const ranked = el.parties
+        .map((p) => {
+          const votes = partyVotesMap.get(`${el.id}:${p.id}`) || 0;
+          return {
+            partyId: p.id,
+            name: p.name,
+            shortCode: p.shortCode,
+            colorHex: p.colorHex || '#4f46e5',
+            votes,
+            percentage: validVotes > 0 ? Number(((votes / validVotes) * 100).toFixed(2)) : 0,
+          };
+        })
+        .sort((a, b) => b.votes - a.votes);
+
+      const leadingParty =
+        ranked.length > 0 && validVotes > 0 && (!ranked[1] || ranked[0].votes > ranked[1].votes)
+          ? ranked[0]
+          : null;
+
+      return {
+        id: el.id,
+        title: el.title,
+        electionDate: el.electionDate,
+        country: el.country,
+        stateRegion: el.stateRegion,
+        district: el.district,
+        electionCode: el.electionCode,
+        zeroKnowledgeEnabled: el.zeroKnowledgeEnabled,
+        certifiedAt: el.certifiedAt,
+        uploadsCount: el._count?.uploads || 0,
+        totalBallotsCast: Number(tot.totalBallotsCast || 0),
+        validVotes,
+        leadingParty,
+        partyCount: el.parties.length,
+      };
+    });
+  }
+
+  static async getPublicResults(codeOrId) {
+    const raw = String(codeOrId || '').trim();
+    if (!raw) {
+      const err = new Error('Election code is required.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const numericId = /^\d+$/.test(raw) ? parseInt(raw, 10) : null;
+    const electionRecord = await prisma.ballotElection.findFirst({
+      where: {
+        resultsPublished: true,
+        OR: [
+          { electionCode: raw.toUpperCase() },
+          ...(numericId ? [{ id: numericId }] : []),
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (!electionRecord) {
+      const err = new Error('Published election results not found or not yet certified.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const details = await this.getElectionDetails(electionRecord.id);
+
+    return {
+      election: {
+        id: details.election.id,
+        title: details.election.title,
+        electionDate: details.election.electionDate,
+        country: details.election.country,
+        stateRegion: details.election.stateRegion,
+        district: details.election.district,
+        electionCode: details.election.electionCode,
+        maxSelections: details.election.maxSelections,
+        zeroKnowledgeEnabled: details.election.zeroKnowledgeEnabled,
+        resultsPublished: details.election.resultsPublished,
+        certifiedAt: details.election.certifiedAt,
+        certifiedBy: details.election.certifiedBy,
+        status: details.election.status,
+      },
+      summary: details.summary,
+      partyTally: details.partyTally,
+      zkpAudit: {
+        enabled: Boolean(details.election.zeroKnowledgeEnabled),
+        protocol: details.election.zeroKnowledgeEnabled
+          ? 'Zero-Knowledge Decoupled Ballot Audit'
+          : 'Standard Cryptographic Batch Audit',
+        manifestDigest: details.summary.manifestDigest,
+        totalBatches: details.uploads.length,
+        certifiedAt: details.election.certifiedAt,
+        certifiedBy: details.election.certifiedBy,
+      },
+      batchManifest: details.uploads.map((u) => ({
+        id: u.id,
+        originalFilename: u.originalFilename,
+        fileFormat: u.fileFormat,
+        fileSize: u.fileSize,
+        sha256Hash: u.sha256Hash,
+        ballotsExtracted: u.ballotsExtracted,
+        validCount: u.validCount,
+        undervoteCount: u.undervoteCount,
+        overvoteCount: u.overvoteCount,
+        aggregateStatus: u.aggregateStatus,
+        uploadedAt: u.uploadedAt,
+      })),
+    };
+  }
+
+  static async exportPublicTallyReport(codeOrId, format = 'csv') {
+    const pub = await this.getPublicResults(codeOrId);
+    return this.exportTallyReport(pub.election.id, format);
   }
 
   static async deleteElection(electionId, adminUser = null) {

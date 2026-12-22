@@ -10,6 +10,7 @@ import { BallotList } from './pages/BallotList.jsx';
 import { BallotWorkspace } from './pages/BallotWorkspace.jsx';
 import { LandingPage } from './pages/LandingPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { PublicBallotResults } from './pages/PublicBallotResults.jsx';
 import { ResultsStats } from './pages/ResultsStats.jsx';
 import { SurveyBuilder } from './pages/SurveyBuilder.jsx';
 import { SurveyList } from './pages/SurveyList.jsx';
@@ -29,6 +30,7 @@ export const App = () => {
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/surveys/:id/take" element={<SurveyTaking />} />
+                <Route path="/ballots/results/:code" element={<PublicBallotResults />} />
 
                 {/* Voter Protected Routes */}
                 <Route

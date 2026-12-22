@@ -7,6 +7,7 @@ import './LandingPageHero.css';
 
 export const LandingPage = () => {
   const [surveys, setSurveys] = useState([]);
+  const [publishedElections, setPublishedElections] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [privacyFilter, setPrivacyFilter] = useState('all'); // 'all' | 'zkp' | 'standard'
@@ -14,9 +15,15 @@ export const LandingPage = () => {
   useEffect(() => {
     const fetchSurveys = async () => {
       try {
-        const res = await apiClient.get('/surveys/public');
-        if (res.success) {
-          setSurveys(res.data.surveys || []);
+        const [surveysRes, electionsRes] = await Promise.all([
+          apiClient.get('/surveys/public'),
+          apiClient.get('/ballots/public').catch(() => ({ success: false })),
+        ]);
+        if (surveysRes.success) {
+          setSurveys(surveysRes.data.surveys || []);
+        }
+        if (electionsRes.success) {
+          setPublishedElections(electionsRes.data.elections || []);
         }
       } catch (err) {
         console.error('Error fetching public surveys:', err);
@@ -394,6 +401,129 @@ export const LandingPage = () => {
           </div>
         )}
       </section>
+
+      {/* Public Read-Only Certified Election Results Section */}
+      {publishedElections.length > 0 && (
+        <section aria-labelledby="certified-elections-heading" style={{ marginTop: '44px' }}>
+          <div style={{ marginBottom: '20px' }}>
+            <h2
+              id="certified-elections-heading"
+              style={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.03em', color: '#0f172a' }}
+            >
+              Certified Election Results
+              <span
+                style={{
+                  marginLeft: '10px',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: '#64748b',
+                  fontFamily: 'var(--ls-font-mono)',
+                }}
+              >
+                ({publishedElections.length})
+              </span>
+            </h2>
+            <p style={{ color: '#64748b', fontSize: '14.5px', marginTop: '4px' }}>
+              Inspect official tabulated tallies, ZKP audit status, and SHA-256 ballot batch manifests.
+            </p>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
+            {publishedElections.map((el) => (
+              <article
+                key={el.id}
+                className="ls-card ls-card-interactive"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  padding: '24px',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
+                    <span className="ls-badge ls-badge-success" style={{ textTransform: 'none' }}>
+                      <i className="ri-verified-badge-fill" /> Certified Tally
+                    </span>
+                    {el.zeroKnowledgeEnabled && (
+                      <span
+                        className="ls-badge"
+                        style={{
+                          backgroundColor: '#eef2ff',
+                          color: '#3730a3',
+                          border: '1px solid #c7d2fe',
+                          textTransform: 'none',
+                          fontSize: '11px',
+                        }}
+                      >
+                        <i className="ri-shield-keyhole-line" /> ZKP Audited
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', color: '#0f172a', marginBottom: '6px' }}>
+                    {el.title}
+                  </h3>
+                  <p style={{ fontSize: '13.5px', color: '#64748b', marginBottom: '14px' }}>
+                    {el.country} &rsaquo; {el.stateRegion} &rsaquo; {el.district}
+                  </p>
+
+                  {el.leadingParty && (
+                    <div
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        backgroundColor: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        marginBottom: '16px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: '13px',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: '#0f172a' }}>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: el.leadingParty.colorHex }} />
+                        Leader: {el.leadingParty.name}
+                      </span>
+                      <span style={{ fontWeight: 700, color: '#5b21b6' }}>
+                        {el.leadingParty.percentage.toFixed(1)}%
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: '12.5px',
+                      color: '#64748b',
+                      marginBottom: '16px',
+                      paddingTop: '14px',
+                      borderTop: '1px solid rgba(15, 23, 42, 0.06)',
+                    }}
+                  >
+                    <code className="ls-mono-chip" style={{ fontSize: '11px' }}>{el.electionCode}</code>
+                    <span>{el.totalBallotsCast} Ballots &bull; {el.uploadsCount} Batch(es)</span>
+                  </div>
+
+                  <Link
+                    to={`/ballots/results/${el.electionCode}`}
+                    className="ls-btn ls-btn-outline"
+                    style={{ width: '100%', borderRadius: '10px', justifyContent: 'center' }}
+                  >
+                    <span>Inspect Verified Results</span>
+                    <i className="ri-arrow-right-line" />
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Horizontal Divider Separating Public Surveys from Solidarity Banner */}
       <div

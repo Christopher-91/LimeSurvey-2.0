@@ -214,6 +214,17 @@ export const BallotList = () => {
                             ZKP AUDIT
                           </span>
                         )}
+                        {el.resultsPublished && (
+                          <span
+                            className="ls-badge ls-badge-success"
+                            style={{
+                              fontSize: '10px',
+                              padding: '2px 7px',
+                            }}
+                          >
+                            PUBLISHED
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td>
@@ -302,6 +313,23 @@ export const BallotList = () => {
                         >
                           <i className="ri-bar-chart-2-line" /> Tallies
                         </Link>
+                        {el.resultsPublished && (
+                          <Link
+                            to={`/ballots/results/${el.electionCode}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ls-btn ls-btn-outline ls-btn-sm"
+                            title="Open public certified results page"
+                            style={{
+                              borderRadius: '9999px',
+                              color: '#059669',
+                              borderColor: '#a7f3d0',
+                              padding: '0 10px',
+                            }}
+                          >
+                            <i className="ri-external-link-line" />
+                          </Link>
+                        )}
                         <button
                           type="button"
                           className="ls-btn ls-btn-outline ls-btn-sm"
