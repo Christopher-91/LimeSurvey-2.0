@@ -10,6 +10,7 @@ import {
   parsePdfBallot,
   parsePngBallot,
 } from './ballot.parser.js';
+import { computeInstantRunoffTally } from './irv.engine.js';
 import { JURISDICTIONS_DATASET } from './jurisdictions.data.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -59,6 +60,7 @@ export class BallotService {
       country,
       stateRegion,
       district,
+      votingRule = 'PLURALITY',
       maxSelections = 1,
       zeroKnowledgeEnabled = false,
       parties = [],
@@ -97,7 +99,17 @@ export class BallotService {
       throw err;
     }
 
-    const parsedMaxSelections = Math.max(1, parseInt(maxSelections, 10) || 1);
+    const normalizedRule =
+      String(votingRule || 'PLURALITY').toUpperCase() === 'RANKED_CHOICE'
+        ? 'RANKED_CHOICE'
+        : 'PLURALITY';
+    const parsedMaxSelections =
+      normalizedRule === 'RANKED_CHOICE'
+        ? Math.min(
+            validParties.length,
+            Math.max(2, parseInt(maxSelections, 10) || validParties.length)
+          )
+        : Math.max(1, parseInt(maxSelections, 10) || 1);
     const electionCode = generateElectionCode(getCountryCode(country));
     const parsedDate = electionDate ? new Date(electionDate) : null;
 
@@ -110,6 +122,7 @@ export class BallotService {
           stateRegion: String(stateRegion).trim(),
           district: String(district).trim(),
           electionCode,
+          votingRule: normalizedRule,
           maxSelections: parsedMaxSelections,
           zeroKnowledgeEnabled: Boolean(zeroKnowledgeEnabled),
           status: 'READY_FOR_UPLOAD',
@@ -256,40 +269,9 @@ export class BallotService {
 
     const validVotesTotal = Number(summaryRow.validVotes || 0);
     const pendingAdjudication = Number(summaryRow.pendingAdjudication || 0);
+    const votingRule = election.votingRule || 'PLURALITY';
 
-    const partyTally = election.parties
-      .map((party) => {
-        const votes = partyCountMap.get(party.id) || 0;
-        const percentage =
-          validVotesTotal > 0 ? Number(((votes / validVotesTotal) * 100).toFixed(2)) : 0;
-        return {
-          partyId: party.id,
-          name: party.name,
-          shortCode: party.shortCode,
-          candidateName: party.candidateName,
-          colorHex: party.colorHex || '#4f46e5',
-          logoUrl: party.logoUrl || null,
-          displayOrder: party.displayOrder,
-          votes,
-          percentage,
-        };
-      })
-      .sort((a, b) => {
-        if (b.votes !== a.votes) return b.votes - a.votes;
-        return a.displayOrder - b.displayOrder;
-      });
-
-    // Determine leading party only if tally has valid votes and zero pending adjudications
-    let leadingPartyId = null;
-    if (pendingAdjudication === 0 && validVotesTotal > 0 && partyTally.length > 0) {
-      const top = partyTally[0];
-      const second = partyTally[1];
-      if (!second || top.votes > second.votes) {
-        leadingPartyId = top.partyId;
-      }
-    }
-
-    // 3. Fetch all votes to build Upload Summaries + Adjudication Queue
+    // 3. Fetch all votes to build Upload Summaries, Adjudication Queue, and optional IRV rounds
     const allVotes = await prisma.ballotVote.findMany({
       where: { ballotElectionId: eId },
       orderBy: [{ createdAt: 'desc' }, { rowIndex: 'asc' }],
@@ -308,6 +290,85 @@ export class BallotService {
         },
       },
     });
+
+    const validVotesList = allVotes.filter(
+      (v) => v.status === 'COUNTED' || v.status === 'ADJUDICATED_VALID'
+    );
+
+    const irvResult =
+      votingRule === 'RANKED_CHOICE'
+        ? computeInstantRunoffTally(election.parties, validVotesList)
+        : null;
+
+    const partyTally = election.parties
+      .map((party) => {
+        const firstChoiceVotes = partyCountMap.get(party.id) || 0;
+        const firstChoicePct =
+          validVotesTotal > 0
+            ? Number(((firstChoiceVotes / validVotesTotal) * 100).toFixed(2))
+            : 0;
+
+        if (irvResult) {
+          const fin = irvResult.finalStandingMap.get(party.id);
+          const finalVotes = fin ? fin.finalVotes : firstChoiceVotes;
+          const finalPercentage = fin ? fin.finalPercentage : firstChoicePct;
+          return {
+            partyId: party.id,
+            name: party.name,
+            shortCode: party.shortCode,
+            candidateName: party.candidateName,
+            colorHex: party.colorHex || '#4f46e5',
+            logoUrl: party.logoUrl || null,
+            displayOrder: party.displayOrder,
+            firstChoiceVotes,
+            firstChoicePercentage: firstChoicePct,
+            votes: finalVotes,
+            percentage: finalPercentage,
+            eliminatedInRound: fin?.eliminatedInRound || null,
+            isIrvWinner: Boolean(fin?.isWinner),
+          };
+        }
+
+        return {
+          partyId: party.id,
+          name: party.name,
+          shortCode: party.shortCode,
+          candidateName: party.candidateName,
+          colorHex: party.colorHex || '#4f46e5',
+          logoUrl: party.logoUrl || null,
+          displayOrder: party.displayOrder,
+          firstChoiceVotes,
+          firstChoicePercentage: firstChoicePct,
+          votes: firstChoiceVotes,
+          percentage: firstChoicePct,
+          eliminatedInRound: null,
+          isIrvWinner: false,
+        };
+      })
+      .sort((a, b) => {
+        if (irvResult) {
+          if (a.isIrvWinner !== b.isIrvWinner) return a.isIrvWinner ? -1 : 1;
+          const aElim = a.eliminatedInRound === null ? 9999 : a.eliminatedInRound;
+          const bElim = b.eliminatedInRound === null ? 9999 : b.eliminatedInRound;
+          if (bElim !== aElim) return bElim - aElim;
+        }
+        if (b.votes !== a.votes) return b.votes - a.votes;
+        return a.displayOrder - b.displayOrder;
+      });
+
+    // Determine leading party only if tally has valid votes and zero pending adjudications
+    let leadingPartyId = null;
+    if (pendingAdjudication === 0 && validVotesTotal > 0 && partyTally.length > 0) {
+      if (irvResult) {
+        leadingPartyId = irvResult.isTie ? null : irvResult.winnerPartyId;
+      } else {
+        const top = partyTally[0];
+        const second = partyTally[1];
+        if (!second || top.votes > second.votes) {
+          leadingPartyId = top.partyId;
+        }
+      }
+    }
 
     const uploadVotesMap = new Map();
     for (const v of allVotes) {
@@ -366,6 +427,7 @@ export class BallotService {
         stateRegion: election.stateRegion,
         district: election.district,
         electionCode: election.electionCode,
+        votingRule,
         maxSelections: election.maxSelections,
         zeroKnowledgeEnabled: election.zeroKnowledgeEnabled,
         status: election.status,
@@ -377,6 +439,7 @@ export class BallotService {
       },
       parties: election.parties,
       summary: {
+        votingRule,
         totalBallotsCast: Number(summaryRow.totalBallotsCast || 0),
         validVotes: validVotesTotal,
         undervotes: Number(summaryRow.undervotes || 0),
@@ -389,6 +452,16 @@ export class BallotService {
           validVotesTotal,
           uploadsWithStatus
         ),
+        irv: irvResult
+          ? {
+              totalValidBallots: irvResult.totalValidBallots,
+              totalRounds: irvResult.totalRounds,
+              exhaustedBallots: irvResult.exhaustedBallots,
+              winnerPartyId: irvResult.winnerPartyId,
+              isTie: irvResult.isTie,
+              rounds: irvResult.rounds,
+            }
+          : null,
       },
       partyTally,
       uploads: uploadsWithStatus,
@@ -401,7 +474,30 @@ export class BallotService {
     const { election, parties } = details;
     const fmt = String(format || 'csv').toLowerCase();
 
+    const isRanked = election.votingRule === 'RANKED_CHOICE';
+
     if (fmt === 'csv') {
+      if (isRanked) {
+        const rankCount = Math.min(parties.length, Math.max(2, election.maxSelections || parties.length));
+        const headers = ['ballot_id', ...Array.from({ length: rankCount }, (_, i) => `rank_${i + 1}`)];
+        const lines = [headers.join(',')];
+        parties.forEach((_, idx) => {
+          const rotated = Array.from({ length: rankCount }, (__, rIdx) => {
+            const p = parties[(idx + rIdx) % parties.length];
+            const val = p.shortCode || p.name;
+            return `"${val.replace(/"/g, '""')}"`;
+          });
+          lines.push(`BALLOT-${String(idx + 1).padStart(3, '0')},${rotated.join(',')}`);
+        });
+        lines.push(`BALLOT-${String(parties.length + 1).padStart(3, '0')},${Array(rankCount).fill('""').join(',')}`);
+
+        return {
+          contentType: 'text/csv; charset=utf-8',
+          filename: `${election.electionCode}_ranked_ballot_template.csv`,
+          buffer: Buffer.from(lines.join('\n'), 'utf8'),
+        };
+      }
+
       const lines = ['ballot_id,selected_party'];
       parties.forEach((p, idx) => {
         const val = p.shortCode || p.name;
@@ -427,7 +523,11 @@ export class BallotService {
 
         // Header bar
         doc.rect(50, 45, 495, 78).fill('#0f172a');
-        doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(18).text('OFFICIAL PAPER BALLOT', 66, 60);
+        doc
+          .fillColor('#ffffff')
+          .font('Helvetica-Bold')
+          .fontSize(18)
+          .text(isRanked ? 'OFFICIAL RANKED-CHOICE PAPER BALLOT' : 'OFFICIAL PAPER BALLOT', 66, 60);
         doc
           .font('Helvetica')
           .fontSize(10)
@@ -451,12 +551,15 @@ export class BallotService {
         const dateStr = election.electionDate
           ? new Date(election.electionDate).toISOString().split('T')[0]
           : 'Unscheduled';
+        const ruleText = isRanked
+          ? `Voting Rule: Ranked-Choice / Instant-Runoff (Rank up to ${election.maxSelections})`
+          : `Selection Limit: Vote for at most ${election.maxSelections}`;
         doc
           .font('Helvetica')
           .fontSize(10)
           .fillColor('#475569')
           .text(
-            `Election Date: ${dateStr}   |   Selection Limit: Vote for at most ${election.maxSelections}   |   Zero-Knowledge Audit: ${election.zeroKnowledgeEnabled ? 'Enabled' : 'Standard'}`,
+            `Election Date: ${dateStr}   |   ${ruleText}   |   Zero-Knowledge Audit: ${election.zeroKnowledgeEnabled ? 'Enabled' : 'Standard'}`,
             50,
             y
           );
@@ -471,7 +574,9 @@ export class BallotService {
           .font('Helvetica-Bold')
           .fontSize(9.5)
           .text(
-            `INSTRUCTIONS: Place an [X] inside one box (up to ${election.maxSelections}) to cast your vote. Leaving all blank records an Undervote.`,
+            isRanked
+              ? `INSTRUCTIONS: Number candidates in preference order (1. = 1st choice, 2. = 2nd choice, up to ${election.maxSelections}).`
+              : `INSTRUCTIONS: Place an [X] inside one box (up to ${election.maxSelections}) to cast your vote. Leaving all blank records an Undervote.`,
             60,
             y + 9
           );
@@ -489,9 +594,13 @@ export class BallotService {
           doc.rect(50, y, 495, 48).lineWidth(1).strokeColor('#cbd5e1').fillAndStroke('#ffffff', '#cbd5e1');
           // Color stripe
           doc.rect(50, y, 6, 48).fill(p.colorHex || '#4f46e5');
-          // Checkbox square (printable [ ] marker)
-          doc.rect(70, y + 14, 20, 20).lineWidth(1.5).stroke('#0f172a');
-          doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(12).text('[   ]', 66, y + 18, { width: 30, align: 'center' });
+          // Checkbox or Rank square
+          doc.rect(70, y + 14, 22, 20).lineWidth(1.5).stroke('#0f172a');
+          doc
+            .fillColor('#0f172a')
+            .font('Helvetica-Bold')
+            .fontSize(isRanked ? 9 : 12)
+            .text(isRanked ? '#__' : '[   ]', 66, y + 18, { width: 30, align: 'center' });
 
           let textX = 104;
           if (p.logoUrl && /^data:image\/(png|jpeg|jpg);base64,/i.test(p.logoUrl)) {
@@ -617,13 +726,14 @@ export class BallotService {
       fs.writeFileSync(storedPath, file.buffer);
 
       // Format-specific extraction
+      const elVotingRule = election.votingRule || 'PLURALITY';
       let parsedResult;
       if (ext === 'csv') {
-        parsedResult = await parseCsvBallot(file.buffer, election.parties, election.maxSelections);
+        parsedResult = await parseCsvBallot(file.buffer, election.parties, election.maxSelections, elVotingRule);
       } else if (ext === 'pdf') {
-        parsedResult = await parsePdfBallot(file.buffer, election.parties, election.maxSelections);
+        parsedResult = await parsePdfBallot(file.buffer, election.parties, election.maxSelections, elVotingRule);
       } else {
-        parsedResult = await parsePngBallot(file.buffer, election.parties, election.maxSelections);
+        parsedResult = await parsePngBallot(file.buffer, election.parties, election.maxSelections, elVotingRule);
       }
 
       try {
@@ -724,7 +834,7 @@ export class BallotService {
   static async adjudicateVote(electionId, voteId, payload, adminUser = null) {
     const eId = parseInt(electionId, 10);
     const vId = parseInt(voteId, 10);
-    const { action, partyId, notes } = payload || {};
+    const { action, partyId, rankedPartyIds, notes } = payload || {};
 
     if (isNaN(eId) || isNaN(vId)) {
       const err = new Error('Invalid election or vote ID.');
@@ -744,8 +854,38 @@ export class BallotService {
 
     let newStatus;
     let resolvedPartyId = null;
+    let resolvedRankedPartyIds = null;
+    let resolvedRankedChoices = null;
 
-    if (action === 'ASSIGN_PARTY' || (partyId && !action)) {
+    if (action === 'ASSIGN_RANKED_PREFERENCES' || Array.isArray(rankedPartyIds)) {
+      const electionParties = await prisma.ballotParty.findMany({
+        where: { ballotElectionId: eId },
+      });
+      const partyMap = new Map(electionParties.map((p) => [p.id, p]));
+      const deduped = [];
+      const seen = new Set();
+      for (const rawPid of rankedPartyIds || []) {
+        const pId = parseInt(rawPid, 10);
+        if (!partyMap.has(pId)) {
+          const err = new Error('One or more ranked parties do not belong to this election.');
+          err.statusCode = 400;
+          throw err;
+        }
+        if (!seen.has(pId)) {
+          seen.add(pId);
+          deduped.push(pId);
+        }
+      }
+      if (deduped.length === 0) {
+        const err = new Error('Please rank at least 1 official party.');
+        err.statusCode = 400;
+        throw err;
+      }
+      newStatus = 'ADJUDICATED_VALID';
+      resolvedPartyId = deduped[0];
+      resolvedRankedPartyIds = deduped;
+      resolvedRankedChoices = deduped.map((id) => partyMap.get(id).shortCode || partyMap.get(id).name);
+    } else if (action === 'ASSIGN_PARTY' || (partyId && !action)) {
       const pId = parseInt(partyId, 10);
       const party = await prisma.ballotParty.findFirst({
         where: { id: pId, ballotElectionId: eId },
@@ -757,6 +897,8 @@ export class BallotService {
       }
       newStatus = 'ADJUDICATED_VALID';
       resolvedPartyId = party.id;
+      resolvedRankedPartyIds = [party.id];
+      resolvedRankedChoices = [party.shortCode || party.name];
     } else if (action === 'UNDERVOTE') {
       newStatus = 'UNDERVOTE';
       resolvedPartyId = null;
@@ -764,7 +906,7 @@ export class BallotService {
       newStatus = 'OVERVOTE';
       resolvedPartyId = null;
     } else {
-      const err = new Error('Invalid adjudication action. Use ASSIGN_PARTY, UNDERVOTE, or OVERVOTE.');
+      const err = new Error('Invalid adjudication action. Use ASSIGN_PARTY, ASSIGN_RANKED_PREFERENCES, UNDERVOTE, or OVERVOTE.');
       err.statusCode = 400;
       throw err;
     }
@@ -779,6 +921,7 @@ export class BallotService {
       previousPartyId: vote.partyId,
       newStatus,
       newPartyId: resolvedPartyId,
+      rankedPartyIds: resolvedRankedPartyIds || undefined,
       notes: notes || null,
     };
 
@@ -786,17 +929,23 @@ export class BallotService {
       ? [...existingMeta.adjudicationHistory, auditEntry]
       : [auditEntry];
 
+    const updatedMeta = {
+      ...existingMeta,
+      ...auditEntry,
+      adjudicationHistory: history,
+    };
+    if (resolvedRankedPartyIds) {
+      updatedMeta.rankedPartyIds = resolvedRankedPartyIds;
+      updatedMeta.rankedChoices = resolvedRankedChoices;
+    }
+
     await prisma.ballotVote.update({
       where: { id: vId },
       data: {
         partyId: resolvedPartyId,
         status: newStatus,
         extractionMethod: 'MANUAL_ADJUDICATION',
-        auditMetadata: {
-          ...existingMeta,
-          ...auditEntry,
-          adjudicationHistory: history,
-        },
+        auditMetadata: updatedMeta,
       },
     });
 
@@ -980,45 +1129,75 @@ export class BallotService {
       partyVotesMap.set(`${row.electionId}:${row.partyId}`, Number(row.votes));
     }
 
-    return elections.map((el) => {
-      const tot = totalsMap.get(el.id) || { totalBallotsCast: 0, validVotes: 0 };
-      const validVotes = Number(tot.validVotes || 0);
-      const ranked = el.parties
-        .map((p) => {
-          const votes = partyVotesMap.get(`${el.id}:${p.id}`) || 0;
-          return {
-            partyId: p.id,
-            name: p.name,
-            shortCode: p.shortCode,
-            colorHex: p.colorHex || '#4f46e5',
-            votes,
-            percentage: validVotes > 0 ? Number(((votes / validVotes) * 100).toFixed(2)) : 0,
-          };
-        })
-        .sort((a, b) => b.votes - a.votes);
+    return Promise.all(
+      elections.map(async (el) => {
+        const tot = totalsMap.get(el.id) || { totalBallotsCast: 0, validVotes: 0 };
+        const validVotes = Number(tot.validVotes || 0);
+        let leadingParty = null;
 
-      const leadingParty =
-        ranked.length > 0 && validVotes > 0 && (!ranked[1] || ranked[0].votes > ranked[1].votes)
-          ? ranked[0]
-          : null;
+        if (el.votingRule === 'RANKED_CHOICE' && validVotes > 0) {
+          const validVoteRows = await prisma.ballotVote.findMany({
+            where: {
+              ballotElectionId: el.id,
+              status: { in: ['COUNTED', 'ADJUDICATED_VALID'] },
+            },
+            select: { id: true, partyId: true, auditMetadata: true },
+          });
+          const irv = computeInstantRunoffTally(el.parties, validVoteRows);
+          if (!irv.isTie && irv.winnerPartyId) {
+            const winSt = irv.finalStandingMap.get(irv.winnerPartyId);
+            const winP = el.parties.find((p) => p.id === irv.winnerPartyId);
+            if (winP) {
+              leadingParty = {
+                partyId: winP.id,
+                name: winP.name,
+                shortCode: winP.shortCode,
+                colorHex: winP.colorHex || '#4f46e5',
+                votes: winSt?.finalVotes || 0,
+                percentage: winSt?.finalPercentage || 0,
+              };
+            }
+          }
+        } else {
+          const ranked = el.parties
+            .map((p) => {
+              const votes = partyVotesMap.get(`${el.id}:${p.id}`) || 0;
+              return {
+                partyId: p.id,
+                name: p.name,
+                shortCode: p.shortCode,
+                colorHex: p.colorHex || '#4f46e5',
+                votes,
+                percentage: validVotes > 0 ? Number(((votes / validVotes) * 100).toFixed(2)) : 0,
+              };
+            })
+            .sort((a, b) => b.votes - a.votes);
 
-      return {
-        id: el.id,
-        title: el.title,
-        electionDate: el.electionDate,
-        country: el.country,
-        stateRegion: el.stateRegion,
-        district: el.district,
-        electionCode: el.electionCode,
-        zeroKnowledgeEnabled: el.zeroKnowledgeEnabled,
-        certifiedAt: el.certifiedAt,
-        uploadsCount: el._count?.uploads || 0,
-        totalBallotsCast: Number(tot.totalBallotsCast || 0),
-        validVotes,
-        leadingParty,
-        partyCount: el.parties.length,
-      };
-    });
+          leadingParty =
+            ranked.length > 0 && validVotes > 0 && (!ranked[1] || ranked[0].votes > ranked[1].votes)
+              ? ranked[0]
+              : null;
+        }
+
+        return {
+          id: el.id,
+          title: el.title,
+          electionDate: el.electionDate,
+          country: el.country,
+          stateRegion: el.stateRegion,
+          district: el.district,
+          electionCode: el.electionCode,
+          votingRule: el.votingRule || 'PLURALITY',
+          zeroKnowledgeEnabled: el.zeroKnowledgeEnabled,
+          certifiedAt: el.certifiedAt,
+          uploadsCount: el._count?.uploads || 0,
+          totalBallotsCast: Number(tot.totalBallotsCast || 0),
+          validVotes,
+          leadingParty,
+          partyCount: el.parties.length,
+        };
+      })
+    );
   }
 
   static async getPublicResults(codeOrId) {
@@ -1058,6 +1237,7 @@ export class BallotService {
         stateRegion: details.election.stateRegion,
         district: details.election.district,
         electionCode: details.election.electionCode,
+        votingRule: details.election.votingRule,
         maxSelections: details.election.maxSelections,
         zeroKnowledgeEnabled: details.election.zeroKnowledgeEnabled,
         resultsPublished: details.election.resultsPublished,
@@ -1177,10 +1357,12 @@ export class BallotService {
     const fmt = String(format || 'csv').toLowerCase();
 
     if (fmt === 'csv') {
+      const isRanked = election.votingRule === 'RANKED_CHOICE';
       const lines = [
         `"OFFICIAL ELECTION TALLY REPORT"`,
         `"Election Title","${election.title.replace(/"/g, '""')}"`,
         `"Election Code","${election.electionCode}"`,
+        `"Voting Rule","${isRanked ? 'Ranked-Choice (Instant-Runoff)' : `Vote for ${election.maxSelections}`}"`,
         `"Jurisdiction","${election.country} > ${election.stateRegion} > ${election.district}"`,
         `"Generated At","${new Date().toISOString()}"`,
         `"Status","${summary.isOfficial ? 'OFFICIAL FINAL TALLY' : 'UNOFFICIAL (PENDING ADJUDICATION)'}"`,
@@ -1192,14 +1374,41 @@ export class BallotService {
         `"Overvotes (Invalid)",${summary.overvotes}`,
         `"Pending Adjudication",${summary.pendingAdjudication}`,
         ``,
-        `"Rank","Party Name","Short Code","Candidate","Votes","Percentage of Valid Votes"`,
+        isRanked
+          ? `"Standing","Party Name","Short Code","Candidate","First-Choice Votes","Final Round Votes","Final Share (%)","Eliminated Round"`
+          : `"Rank","Party Name","Short Code","Candidate","Votes","Percentage of Valid Votes"`,
       ];
 
       partyTally.forEach((p, idx) => {
-        lines.push(
-          `${idx + 1},"${p.name.replace(/"/g, '""')}","${p.shortCode || ''}","${(p.candidateName || '').replace(/"/g, '""')}",${p.votes},${p.percentage.toFixed(2)}%`
-        );
+        if (isRanked) {
+          lines.push(
+            `${idx + 1},"${p.name.replace(/"/g, '""')}","${p.shortCode || ''}","${(p.candidateName || '').replace(/"/g, '""')}",${p.firstChoiceVotes ?? p.votes},${p.votes},${p.percentage.toFixed(2)}%,"${p.eliminatedInRound ? `Round ${p.eliminatedInRound}` : p.isIrvWinner ? 'IRV Winner' : 'Finalist'}"`
+          );
+        } else {
+          lines.push(
+            `${idx + 1},"${p.name.replace(/"/g, '""')}","${p.shortCode || ''}","${(p.candidateName || '').replace(/"/g, '""')}",${p.votes},${p.percentage.toFixed(2)}%`
+          );
+        }
       });
+
+      if (isRanked && summary.irv?.rounds?.length > 0) {
+        lines.push('');
+        lines.push('"INSTANT-RUNOFF ROUND-BY-ROUND ELIMINATION & VOTE TRANSFERS"');
+        lines.push('"Round","Active Ballots","Exhausted Ballots","Majority Threshold","Party","Votes","Share (%)","Round Status","Transfers From Eliminated"');
+        summary.irv.rounds.forEach((r) => {
+          const transferNote =
+            r.transfers && r.transfers.length > 0
+              ? r.transfers.map((t) => `${t.count} -> ${t.toPartyName}`).join('; ')
+              : r.outcome === 'MAJORITY_WINNER' || r.outcome === 'SOLE_SURVIVOR'
+              ? 'Majority Reached'
+              : '';
+          r.standings.forEach((st, sIdx) => {
+            lines.push(
+              `${r.roundNumber},${r.activeBallots},${r.exhaustedBallots},${r.majorityThreshold},"${st.name.replace(/"/g, '""')}",${st.votes},${st.percentage.toFixed(2)}%,"${st.status}","${sIdx === 0 ? transferNote.replace(/"/g, '""') : ''}"`
+            );
+          });
+        });
+      }
 
       lines.push('');
       lines.push('"UPLOADED BALLOT BATCH MANIFEST (SHA-256 VERIFIED)"');
@@ -1303,6 +1512,53 @@ export class BallotService {
 
           y += 34;
         });
+
+        // Instant-Runoff Round-by-Round Table in PDF
+        if (election.votingRule === 'RANKED_CHOICE' && summary.irv?.rounds?.length > 0) {
+          y += 20;
+          if (y > 680) {
+            doc.addPage();
+            y = 50;
+          }
+          doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(11).text(`Instant-Runoff Round-by-Round Breakdown (${summary.irv.totalRounds} Rounds)`, 45, y);
+          y += 16;
+
+          summary.irv.rounds.forEach((r) => {
+            if (y > 700) {
+              doc.addPage();
+              y = 50;
+            }
+            doc.fillColor('#5b21b6').font('Helvetica-Bold').fontSize(9.5).text(
+              `Round ${r.roundNumber} — Continuing: ${r.activeBallots} | Exhausted: ${r.exhaustedBallots} | Majority Needed: ${r.majorityThreshold}`,
+              45,
+              y
+            );
+            y += 13;
+            r.standings.forEach((st) => {
+              if (y > 750) {
+                doc.addPage();
+                y = 50;
+              }
+              const deltaTxt = st.delta > 0 ? ` (+${st.delta})` : '';
+              doc.fillColor('#334155').font('Helvetica').fontSize(8.5).text(
+                `  • ${st.name}: ${st.votes} votes (${st.percentage.toFixed(2)}%)${deltaTxt} [${st.status}]`,
+                52,
+                y
+              );
+              y += 12;
+            });
+            if (r.transfers && r.transfers.length > 0) {
+              const tSummary = r.transfers.map((t) => `${t.count} -> ${t.toPartyName}`).join(', ');
+              doc.fillColor('#b45309').font('Helvetica-Oblique').fontSize(8).text(
+                `    Eliminated ${r.eliminatedPartyName}; Transfers: ${tSummary}`,
+                52,
+                y
+              );
+              y += 13;
+            }
+            y += 4;
+          });
+        }
 
         // SHA-256 Batch Manifest
         y += 22;

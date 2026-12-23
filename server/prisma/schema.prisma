@@ -236,7 +236,7 @@ model AuditLog {
 }
 
 // ==========================================
-// Ballot Voting & Tabulation Module (VxAdmin-style)
+// Ballot Voting & Tabulation Module
 // ==========================================
 model BallotElection {
   id                   Int            @id @default(autoincrement())
@@ -246,6 +246,7 @@ model BallotElection {
   stateRegion          String         @map("state_region") @db.VarChar(128)
   district             String         @db.VarChar(192)
   electionCode         String         @unique @map("election_code") @db.VarChar(64)
+  votingRule           String         @default("PLURALITY") @map("voting_rule") @db.VarChar(32) // "PLURALITY" | "RANKED_CHOICE"
   maxSelections        Int            @default(1) @map("max_selections")
   zeroKnowledgeEnabled Boolean        @default(false) @map("zero_knowledge_enabled")
   status               String         @default("READY_FOR_UPLOAD") @db.VarChar(32) // "DRAFT" | "READY_FOR_UPLOAD" | "CLOSED"

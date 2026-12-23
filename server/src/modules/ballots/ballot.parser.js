@@ -102,9 +102,83 @@ function extractMarkedPartiesFromText(rawText, parties, requireMark = true) {
 }
 
 /**
+ * Extracts ordered numbered preferences (e.g. "1. DEM", "Rank 1: Party", "[1] Party", "1st: Party")
+ * from PDF text or OCR output for Ranked-Choice elections.
+ */
+function extractRankedPartiesFromText(rawText, parties) {
+  const lines = String(rawText || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const rankEntries = [];
+  const matchedLines = [];
+  const duplicateRankNumbers = new Set();
+  const seenRankNumbers = new Set();
+
+  // Matches leading rank numbers: "1.", "1)", "[1]", "Rank 1:", "1st:", "#1"
+  const rankPrefixRegex = /^(?:\[\s*(\d{1,2})\s*\]|\(\s*(\d{1,2})\s*\)|(?:rank|choice|pref)\s*#?\s*(\d{1,2})\s*[:.\-)]?|#(\d{1,2})\b\s*[:.\-)]?|(\d{1,2})(?:st|nd|rd|th)?\s*[.):\-])\s+(.+)$/i;
+
+  for (const line of lines) {
+    const match = line.match(rankPrefixRegex);
+    if (!match) continue;
+
+    const rankNum = parseInt(
+      match[1] || match[2] || match[3] || match[4] || match[5],
+      10
+    );
+    const remainder = (match[6] || '').trim();
+    if (!rankNum || rankNum < 1 || rankNum > 30 || !remainder) continue;
+
+    const party = matchPartyByToken(remainder, parties);
+    if (!party) continue;
+
+    if (seenRankNumbers.has(rankNum)) {
+      duplicateRankNumbers.add(rankNum);
+    }
+    seenRankNumbers.add(rankNum);
+    rankEntries.push({ rankNum, party, line });
+    matchedLines.push(line);
+  }
+
+  rankEntries.sort((a, b) => a.rankNum - b.rankNum);
+
+  const rankedParties = [];
+  const seenPartyIds = new Set();
+  for (const entry of rankEntries) {
+    if (!seenPartyIds.has(entry.party.id)) {
+      seenPartyIds.add(entry.party.id);
+      rankedParties.push(entry.party);
+    }
+  }
+
+  return {
+    rankedParties,
+    matchedLines,
+    hasDuplicateRankNumbers: duplicateRankNumbers.size > 0,
+    duplicateRanks: Array.from(duplicateRankNumbers),
+  };
+}
+
+function getRankedColumnsFromRow(row) {
+  const rankCols = [];
+  for (const key of Object.keys(row || {})) {
+    const m = key.match(/^(?:rank|choice|pref|preference)[_\s-]*(\d{1,2})$|^(\d{1,2})(?:st|nd|rd|th)?(?:[_\s-]*(?:choice|rank))?$/i);
+    if (m) {
+      const rankNum = parseInt(m[1] || m[2], 10);
+      if (rankNum >= 1 && rankNum <= 30) {
+        rankCols.push({ key, rankNum });
+      }
+    }
+  }
+  rankCols.sort((a, b) => a.rankNum - b.rankNum);
+  return rankCols;
+}
+
+/**
  * Parses a CSV ballot batch buffer deterministically.
  */
-export async function parseCsvBallot(buffer, parties, maxSelections = 1) {
+export async function parseCsvBallot(buffer, parties, maxSelections = 1, votingRule = 'PLURALITY') {
   const rows = await new Promise((resolve, reject) => {
     const parsedRows = [];
     Readable.from(buffer)
@@ -137,6 +211,133 @@ export async function parseCsvBallot(buffer, parties, maxSelections = 1) {
   const votes = [];
   rows.forEach((row, idx) => {
     const rowIndex = idx + 1;
+    const ballotId = row.ballot_id || row.id || `ROW-${rowIndex}`;
+
+    if (votingRule === 'RANKED_CHOICE') {
+      const rankCols = getRankedColumnsFromRow(row);
+      const rankedParties = [];
+      const seenPartyIds = new Set();
+      const unrecognized = [];
+      let multiInSingleRank = false;
+
+      if (rankCols.length > 0) {
+        for (const col of rankCols) {
+          const cell = String(row[col.key] || '').trim();
+          const normCell = normalize(cell);
+          if (!cell || normCell === 'blank' || normCell === 'none' || normCell === 'undervote') {
+            continue;
+          }
+          if (normCell === 'overvote') {
+            multiInSingleRank = true;
+            break;
+          }
+          const subTokens = cell.split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+          if (subTokens.length > 1) {
+            multiInSingleRank = true;
+            break;
+          }
+          const party = matchPartyByToken(subTokens[0], parties);
+          if (!party) {
+            unrecognized.push(cell);
+          } else if (!seenPartyIds.has(party.id)) {
+            seenPartyIds.add(party.id);
+            rankedParties.push(party);
+          }
+        }
+      } else {
+        const rawOrder =
+          row.ranked_choices ??
+          row.rankings ??
+          row.preferences ??
+          row.selected_party ??
+          row.party ??
+          row.vote ??
+          row.selection ??
+          row.choice ??
+          '';
+        const trimmedOrder = String(rawOrder || '').trim();
+        const normOrder = normalize(trimmedOrder);
+        if (normOrder === 'overvote') {
+          multiInSingleRank = true;
+        } else if (trimmedOrder && normOrder !== 'blank' && normOrder !== 'none' && normOrder !== 'undervote') {
+          const tokens = trimmedOrder.split(/[>,;|]+/).map((s) => s.trim()).filter(Boolean);
+          for (const tok of tokens) {
+            const cleanedTok = tok.replace(/^\d+\s*[:.)\-]\s*/, '').trim();
+            const party = matchPartyByToken(cleanedTok, parties);
+            if (!party) {
+              unrecognized.push(tok);
+            } else if (!seenPartyIds.has(party.id)) {
+              seenPartyIds.add(party.id);
+              rankedParties.push(party);
+            }
+          }
+        }
+      }
+
+      if (multiInSingleRank || rankedParties.length > maxSelections) {
+        votes.push({
+          rowIndex,
+          partyId: null,
+          status: 'OVERVOTE',
+          extractionMethod: 'CSV',
+          confidenceScore: 100,
+          auditMetadata: {
+            ballotId,
+            rawRow: row,
+            reason: multiInSingleRank
+              ? 'Multiple parties assigned to the same rank column.'
+              : `Ranked ${rankedParties.length} choices, exceeding maximum allowed ranks (${maxSelections}).`,
+          },
+        });
+        return;
+      }
+
+      if (unrecognized.length > 0) {
+        votes.push({
+          rowIndex,
+          partyId: null,
+          status: 'NEEDS_ADJUDICATION',
+          extractionMethod: 'CSV',
+          confidenceScore: 40,
+          auditMetadata: {
+            ballotId,
+            rawRow: row,
+            unrecognizedTokens: unrecognized,
+            reason: `Unrecognized party in ranked ballot: "${unrecognized.join(', ')}"`,
+          },
+        });
+        return;
+      }
+
+      if (rankedParties.length === 0) {
+        votes.push({
+          rowIndex,
+          partyId: null,
+          status: 'UNDERVOTE',
+          extractionMethod: 'CSV',
+          confidenceScore: 100,
+          auditMetadata: { ballotId, rawRow: row, reason: 'No ranked preferences provided (Undervote).' },
+        });
+        return;
+      }
+
+      votes.push({
+        rowIndex,
+        partyId: rankedParties[0].id,
+        status: 'COUNTED',
+        extractionMethod: 'CSV',
+        confidenceScore: 100,
+        auditMetadata: {
+          ballotId,
+          votingRule: 'RANKED_CHOICE',
+          rankedPartyIds: rankedParties.map((p) => p.id),
+          rankedChoices: rankedParties.map((p) => p.shortCode || p.name),
+          rawRow: row,
+        },
+      });
+      return;
+    }
+
     const rawVoteField =
       row.selected_party ??
       row.party ??
@@ -146,7 +347,6 @@ export async function parseCsvBallot(buffer, parties, maxSelections = 1) {
       row.party_code ??
       row.candidate ??
       '';
-    const ballotId = row.ballot_id || row.id || `ROW-${rowIndex}`;
     const trimmed = String(rawVoteField || '').trim();
     const normVal = normalize(trimmed);
 
@@ -255,7 +455,7 @@ export async function parseCsvBallot(buffer, parties, maxSelections = 1) {
 /**
  * Parses an uploaded PDF ballot (embedded text via pdf-parse; routes scanned/ambiguous PDFs safely).
  */
-export async function parsePdfBallot(buffer, parties, maxSelections = 1) {
+export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingRule = 'PLURALITY') {
   let rawText = '';
   try {
     const parser = new PDFParse({ data: buffer });
@@ -313,6 +513,72 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1) {
           auditMetadata: {
             snippet: rawText.slice(0, 600),
             reason: 'Explicit blank / undervote indicator found in PDF text.',
+          },
+        },
+      ],
+    };
+  }
+
+  if (votingRule === 'RANKED_CHOICE') {
+    const { rankedParties, matchedLines, hasDuplicateRankNumbers, duplicateRanks } =
+      extractRankedPartiesFromText(rawText, parties);
+
+    if (hasDuplicateRankNumbers || rankedParties.length > maxSelections) {
+      return {
+        rawExtractedText: rawText,
+        votes: [
+          {
+            rowIndex: 1,
+            partyId: null,
+            status: 'OVERVOTE',
+            extractionMethod: 'PDF_TEXT',
+            confidenceScore: 92,
+            auditMetadata: {
+              matchedLines,
+              snippet: rawText.slice(0, 600),
+              reason: hasDuplicateRankNumbers
+                ? `Duplicate rank assignment detected for rank(s): ${duplicateRanks.join(', ')}.`
+                : `Ranked ${rankedParties.length} choices exceeding max allowed (${maxSelections}).`,
+            },
+          },
+        ],
+      };
+    }
+
+    if (rankedParties.length === 0) {
+      return {
+        rawExtractedText: rawText,
+        votes: [
+          {
+            rowIndex: 1,
+            partyId: null,
+            status: 'NEEDS_ADJUDICATION',
+            extractionMethod: 'PDF_TEXT',
+            confidenceScore: 30,
+            auditMetadata: {
+              snippet: rawText.slice(0, 600),
+              reason: 'No unambiguous numbered rank lines (e.g. "1. Party", "Rank 1: Party") detected in PDF.',
+            },
+          },
+        ],
+      };
+    }
+
+    return {
+      rawExtractedText: rawText,
+      votes: [
+        {
+          rowIndex: 1,
+          partyId: rankedParties[0].id,
+          status: 'COUNTED',
+          extractionMethod: 'PDF_TEXT',
+          confidenceScore: 95,
+          auditMetadata: {
+            votingRule: 'RANKED_CHOICE',
+            rankedPartyIds: rankedParties.map((p) => p.id),
+            rankedChoices: rankedParties.map((p) => p.shortCode || p.name),
+            matchedLines,
+            snippet: rawText.slice(0, 600),
           },
         },
       ],
@@ -381,7 +647,7 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1) {
 /**
  * Parses a scanned .png image ballot using Tesseract OCR.js.
  */
-export async function parsePngBallot(buffer, parties, maxSelections = 1) {
+export async function parsePngBallot(buffer, parties, maxSelections = 1, votingRule = 'PLURALITY') {
   let rawText = '';
   let confidence = 0;
 
@@ -434,7 +700,147 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1) {
     };
   }
 
+  if (votingRule === 'RANKED_CHOICE') {
+    const { rankedParties, matchedLines, hasDuplicateRankNumbers, duplicateRanks } =
+      extractRankedPartiesFromText(rawText, parties);
+
+    if (hasDuplicateRankNumbers || rankedParties.length > maxSelections) {
+      return {
+        rawExtractedText: rawText,
+        votes: [
+          {
+            rowIndex: 1,
+            partyId: null,
+            status: 'OVERVOTE',
+            extractionMethod: 'OCR',
+            confidenceScore: confidence,
+            auditMetadata: {
+              ocrConfidence: confidence,
+              matchedLines,
+              ocrSnippet: rawText.slice(0, 600),
+              reason: hasDuplicateRankNumbers
+                ? `OCR detected duplicate rank assignment(s): ${duplicateRanks.join(', ')}.`
+                : `OCR detected ${rankedParties.length} ranked choices exceeding max allowed (${maxSelections}).`,
+            },
+          },
+        ],
+      };
+    }
+
+    if (rankedParties.length >= 1 && confidence >= 65) {
+      return {
+        rawExtractedText: rawText,
+        votes: [
+          {
+            rowIndex: 1,
+            partyId: rankedParties[0].id,
+            status: 'COUNTED',
+            extractionMethod: 'OCR',
+            confidenceScore: confidence,
+            auditMetadata: {
+              votingRule: 'RANKED_CHOICE',
+              rankedPartyIds: rankedParties.map((p) => p.id),
+              rankedChoices: rankedParties.map((p) => p.shortCode || p.name),
+              ocrConfidence: confidence,
+              matchedLines,
+              ocrSnippet: rawText.slice(0, 600),
+            },
+          },
+        ],
+      };
+    }
+
+    return {
+      rawExtractedText: rawText,
+      votes: [
+        {
+          rowIndex: 1,
+          partyId: null,
+          status: 'NEEDS_ADJUDICATION',
+          extractionMethod: 'OCR',
+          confidenceScore: confidence,
+          auditMetadata: {
+            ocrConfidence: confidence,
+            matchedPartiesCandidate: rankedParties.map((p) => ({ id: p.id, name: p.name })),
+            matchedLines,
+            ocrSnippet: rawText.slice(0, 600),
+            reason:
+              rankedParties.length === 0
+                ? 'No clear numbered ranks detected next to locked parties by OCR.'
+                : `OCR confidence (${confidence.toFixed(1)}%) below auto-count threshold (65%); requires visual review.`,
+          },
+        },
+      ],
+    };
+  }
+
   // First try marked-line extraction ([X], ✓, Selected:, X Party)
+  if (votingRule === 'RANKED_CHOICE') {
+    const { rankedParties, matchedLines, hasDuplicateRankNumbers, duplicateRanks } =
+      extractRankedPartiesFromText(rawText, parties);
+
+    if (hasDuplicateRankNumbers || rankedParties.length > maxSelections) {
+      return {
+        rawExtractedText: rawText,
+        votes: [
+          {
+            rowIndex: 1,
+            partyId: null,
+            status: 'OVERVOTE',
+            extractionMethod: 'PDF_TEXT',
+            confidenceScore: 92,
+            auditMetadata: {
+              matchedLines,
+              snippet: rawText.slice(0, 600),
+              reason: hasDuplicateRankNumbers
+                ? `Duplicate rank assignment detected for rank(s): ${duplicateRanks.join(', ')}.`
+                : `Ranked ${rankedParties.length} choices exceeding max allowed (${maxSelections}).`,
+            },
+          },
+        ],
+      };
+    }
+
+    if (rankedParties.length === 0) {
+      return {
+        rawExtractedText: rawText,
+        votes: [
+          {
+            rowIndex: 1,
+            partyId: null,
+            status: 'NEEDS_ADJUDICATION',
+            extractionMethod: 'PDF_TEXT',
+            confidenceScore: 30,
+            auditMetadata: {
+              snippet: rawText.slice(0, 600),
+              reason: 'No unambiguous numbered rank lines (e.g. "1. Party", "Rank 1: Party") detected in PDF.',
+            },
+          },
+        ],
+      };
+    }
+
+    return {
+      rawExtractedText: rawText,
+      votes: [
+        {
+          rowIndex: 1,
+          partyId: rankedParties[0].id,
+          status: 'COUNTED',
+          extractionMethod: 'PDF_TEXT',
+          confidenceScore: 95,
+          auditMetadata: {
+            votingRule: 'RANKED_CHOICE',
+            rankedPartyIds: rankedParties.map((p) => p.id),
+            rankedChoices: rankedParties.map((p) => p.shortCode || p.name),
+            matchedLines,
+            snippet: rawText.slice(0, 600),
+          },
+        },
+      ],
+    };
+  }
+
   const { matchedParties, matchedLines } = extractMarkedPartiesFromText(rawText, parties, true);
 
   if (matchedParties.length > maxSelections) {
