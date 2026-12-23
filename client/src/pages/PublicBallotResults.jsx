@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
+import { InstantRunoffBreakdown } from '../components/InstantRunoffBreakdown.jsx';
 import { JurisdictionEmblemBanner } from '../components/JurisdictionEmblemBanner.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
@@ -108,6 +109,19 @@ export const PublicBallotResults = () => {
             <span className="ls-badge ls-badge-success" style={{ textTransform: 'none' }}>
               <i className="ri-verified-badge-fill" /> Certified Official Results
             </span>
+            {election.votingRule === 'RANKED_CHOICE' && (
+              <span
+                className="ls-badge"
+                style={{
+                  backgroundColor: '#faf5ff',
+                  color: '#5b21b6',
+                  border: '1px solid #ddd6fe',
+                  textTransform: 'none',
+                }}
+              >
+                <i className="ri-flow-chart" /> Instant-Runoff (RCV)
+              </span>
+            )}
             {zkpAudit.enabled ? (
               <span
                 className="ls-badge"
@@ -292,12 +306,26 @@ export const PublicBallotResults = () => {
                               className="ls-badge"
                               style={{ backgroundColor: '#ede9fe', color: '#5b21b6', textTransform: 'none', fontSize: '11px' }}
                             >
-                              <i className="ri-trophy-line" /> Leading Party
+                              <i className="ri-trophy-line" />{' '}
+                              {election.votingRule === 'RANKED_CHOICE' ? 'IRV Winner' : 'Leading Party'}
+                            </span>
+                          )}
+                          {election.votingRule === 'RANKED_CHOICE' && p.eliminatedInRound && (
+                            <span
+                              className="ls-badge"
+                              style={{ backgroundColor: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', textTransform: 'none', fontSize: '11px' }}
+                            >
+                              Eliminated Round {p.eliminatedInRound}
                             </span>
                           )}
                         </div>
                         {p.candidateName && (
                           <div style={{ fontSize: '12.5px', color: '#64748b' }}>Candidate: {p.candidateName}</div>
+                        )}
+                        {election.votingRule === 'RANKED_CHOICE' && (
+                          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                            1st-Choice Ballots: <strong>{p.firstChoiceVotes ?? p.votes}</strong> ({(p.firstChoicePercentage ?? p.percentage).toFixed(1)}%)
+                          </div>
                         )}
                       </div>
                     </div>
@@ -328,6 +356,11 @@ export const PublicBallotResults = () => {
             })}
           </div>
         </div>
+
+        {/* Instant-Runoff Round-by-Round Breakdown (Ranked-Choice Mode) */}
+        {election.votingRule === 'RANKED_CHOICE' && (
+          <InstantRunoffBreakdown irv={summary.irv} isOfficial={true} />
+        )}
 
         {/* Cryptographic Audit & ZKP Verification Card */}
         <div className="ls-card">

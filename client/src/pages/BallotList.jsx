@@ -200,6 +200,20 @@ export const BallotList = () => {
                         <span className="ls-mono-chip" style={{ fontSize: '11px' }}>
                           {el.electionCode}
                         </span>
+                        {el.votingRule === 'RANKED_CHOICE' && (
+                          <span
+                            className="ls-badge"
+                            style={{
+                              backgroundColor: '#faf5ff',
+                              color: '#5b21b6',
+                              border: '1px solid #ddd6fe',
+                              fontSize: '10px',
+                              padding: '2px 7px',
+                            }}
+                          >
+                            RANKED-CHOICE
+                          </span>
+                        )}
                         {el.zeroKnowledgeEnabled && (
                           <span
                             className="ls-badge"

@@ -445,20 +445,36 @@ export const LandingPage = () => {
                     <span className="ls-badge ls-badge-success" style={{ textTransform: 'none' }}>
                       <i className="ri-verified-badge-fill" /> Certified Tally
                     </span>
-                    {el.zeroKnowledgeEnabled && (
-                      <span
-                        className="ls-badge"
-                        style={{
-                          backgroundColor: '#eef2ff',
-                          color: '#3730a3',
-                          border: '1px solid #c7d2fe',
-                          textTransform: 'none',
-                          fontSize: '11px',
-                        }}
-                      >
-                        <i className="ri-shield-keyhole-line" /> ZKP Audited
-                      </span>
-                    )}
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {el.votingRule === 'RANKED_CHOICE' && (
+                        <span
+                          className="ls-badge"
+                          style={{
+                            backgroundColor: '#faf5ff',
+                            color: '#5b21b6',
+                            border: '1px solid #ddd6fe',
+                            textTransform: 'none',
+                            fontSize: '11px',
+                          }}
+                        >
+                          <i className="ri-flow-chart" /> IRV
+                        </span>
+                      )}
+                      {el.zeroKnowledgeEnabled && (
+                        <span
+                          className="ls-badge"
+                          style={{
+                            backgroundColor: '#eef2ff',
+                            color: '#3730a3',
+                            border: '1px solid #c7d2fe',
+                            textTransform: 'none',
+                            fontSize: '11px',
+                          }}
+                        >
+                          <i className="ri-shield-keyhole-line" /> ZKP Audited
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <h3 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', color: '#0f172a', marginBottom: '6px' }}>

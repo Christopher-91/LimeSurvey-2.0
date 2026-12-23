@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
 import { AdjudicationModal } from '../components/AdjudicationModal.jsx';
+import { InstantRunoffBreakdown } from '../components/InstantRunoffBreakdown.jsx';
 import { JurisdictionEmblemBanner } from '../components/JurisdictionEmblemBanner.jsx';
 import { JurisdictionSelector } from '../components/JurisdictionSelector.jsx';
 import { PartyBrandingModal } from '../components/PartyBrandingModal.jsx';
@@ -43,6 +44,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
   const [country, setCountry] = useState('');
   const [stateRegion, setStateRegion] = useState('');
   const [district, setDistrict] = useState('');
+  const [votingRule, setVotingRule] = useState('PLURALITY'); // 'PLURALITY' | 'RANKED_CHOICE'
   const [maxSelections, setMaxSelections] = useState(1);
   const [zeroKnowledgeEnabled, setZeroKnowledgeEnabled] = useState(true);
   const [parties, setParties] = useState(DEFAULT_PARTIES);
@@ -172,7 +174,11 @@ export const BallotWorkspace = ({ initialTab = null }) => {
         country,
         stateRegion,
         district,
-        maxSelections: Number(maxSelections) || 1,
+        votingRule,
+        maxSelections:
+          votingRule === 'RANKED_CHOICE'
+            ? Math.min(cleanParties.length, Math.max(2, Number(maxSelections) || cleanParties.length))
+            : Number(maxSelections) || 1,
         zeroKnowledgeEnabled,
         parties: cleanParties,
       });
@@ -471,8 +477,15 @@ export const BallotWorkspace = ({ initialTab = null }) => {
         </div>
 
         {isLocked && (
-          <div style={{ fontSize: '12.5px', color: '#475569', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>Max Selections: <strong>{election.maxSelections}</strong></span>
+          <div style={{ fontSize: '12.5px', color: '#475569', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span>
+              Rule:{' '}
+              <strong>
+                {election.votingRule === 'RANKED_CHOICE'
+                  ? `Ranked-Choice (Up to ${election.maxSelections})`
+                  : `Vote for ${election.maxSelections}`}
+              </strong>
+            </span>
             <span>&bull;</span>
             <span>Ballots Cast: <strong>{summary.totalBallotsCast}</strong></span>
           </div>
@@ -516,19 +529,65 @@ export const BallotWorkspace = ({ initialTab = null }) => {
               </div>
 
               <div className="ls-form-group" style={{ marginBottom: 0 }}>
-                <label className="ls-label" htmlFor="ballot-max-sel">Voting Rule (Max Selections)</label>
+                <label className="ls-label" htmlFor="ballot-voting-rule">Voting Rule</label>
                 <select
-                  id="ballot-max-sel"
+                  id="ballot-voting-rule"
                   className="ls-select"
-                  value={maxSelections}
-                  onChange={(e) => setMaxSelections(Number(e.target.value))}
+                  value={votingRule}
+                  onChange={(e) => {
+                    const nextRule = e.target.value;
+                    setVotingRule(nextRule);
+                    if (nextRule === 'RANKED_CHOICE') {
+                      setMaxSelections(Math.max(2, parties.filter((p) => p.name.trim()).length || parties.length));
+                    } else {
+                      setMaxSelections(1);
+                    }
+                  }}
                 >
-                  <option value={1}>Vote for 1 (Standard Single Choice)</option>
-                  <option value={2}>Vote for up to 2</option>
-                  <option value={3}>Vote for up to 3</option>
+                  <option value="PLURALITY">Vote for N (Plurality / Standard)</option>
+                  <option value="RANKED_CHOICE">Ranked-Choice Voting (Instant-Runoff)</option>
                 </select>
                 <p className="ls-helper-text">
-                  Selections exceeding limit count as Overvote; 0 selections count as Undervote.
+                  {votingRule === 'RANKED_CHOICE'
+                    ? 'Voters rank preferences (1st, 2nd, 3rd...). Automatic runoff rounds until >50% majority.'
+                    : 'Selections exceeding limit count as Overvote; 0 selections count as Undervote.'}
+                </p>
+              </div>
+
+              <div className="ls-form-group" style={{ marginBottom: 0 }}>
+                <label className="ls-label" htmlFor="ballot-max-sel">
+                  {votingRule === 'RANKED_CHOICE' ? 'Max Ranked Choices' : 'Selection Limit'}
+                </label>
+                {votingRule === 'RANKED_CHOICE' ? (
+                  <select
+                    id="ballot-max-sel"
+                    className="ls-select"
+                    value={maxSelections}
+                    onChange={(e) => setMaxSelections(Number(e.target.value))}
+                  >
+                    <option value={Math.max(2, parties.length)}>
+                      Rank all candidates (up to {Math.max(2, parties.length)})
+                    </option>
+                    {parties.length > 2 && <option value={2}>Top 2 Ranks</option>}
+                    {parties.length > 3 && <option value={3}>Top 3 Ranks</option>}
+                    {parties.length > 4 && <option value={4}>Top 4 Ranks</option>}
+                  </select>
+                ) : (
+                  <select
+                    id="ballot-max-sel"
+                    className="ls-select"
+                    value={maxSelections}
+                    onChange={(e) => setMaxSelections(Number(e.target.value))}
+                  >
+                    <option value={1}>Vote for 1 (Standard Single Choice)</option>
+                    <option value={2}>Vote for up to 2</option>
+                    <option value={3}>Vote for up to 3</option>
+                  </select>
+                )}
+                <p className="ls-helper-text">
+                  {votingRule === 'RANKED_CHOICE'
+                    ? 'Supports ranked CSV columns (rank_1, rank_2...) and numbered PDF/PNG ballots.'
+                    : 'Maximum selections allowed per valid ballot.'}
                 </p>
               </div>
             </div>
@@ -757,7 +816,10 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                   : electionDate || 'Not specified'}
               </span>
               <span>
-                <strong>Rule:</strong> Vote for at most {isLocked ? election.maxSelections : maxSelections}
+                <strong>Rule:</strong>{' '}
+                {(isLocked ? election.votingRule : votingRule) === 'RANKED_CHOICE'
+                  ? `Ranked-Choice / Instant-Runoff (Rank up to ${isLocked ? election.maxSelections : maxSelections})`
+                  : `Vote for at most ${isLocked ? election.maxSelections : maxSelections}`}
               </span>
               <span>
                 <strong>Audit Mode:</strong>{' '}
@@ -1505,12 +1567,26 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                                 className="ls-badge"
                                 style={{ backgroundColor: '#ede9fe', color: '#5b21b6', textTransform: 'none', fontSize: '11px' }}
                               >
-                                <i className="ri-trophy-line" /> Leading Party
+                                <i className="ri-trophy-line" />{' '}
+                                {election.votingRule === 'RANKED_CHOICE' ? 'IRV Winner' : 'Leading Party'}
+                              </span>
+                            )}
+                            {election.votingRule === 'RANKED_CHOICE' && p.eliminatedInRound && (
+                              <span
+                                className="ls-badge"
+                                style={{ backgroundColor: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', textTransform: 'none', fontSize: '11px' }}
+                              >
+                                Eliminated Round {p.eliminatedInRound}
                               </span>
                             )}
                           </div>
                           {p.candidateName && (
                             <div style={{ fontSize: '12.5px', color: '#64748b' }}>Candidate: {p.candidateName}</div>
+                          )}
+                          {election.votingRule === 'RANKED_CHOICE' && (
+                            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                              1st-Choice Ballots: <strong>{p.firstChoiceVotes ?? p.votes}</strong> ({(p.firstChoicePercentage ?? p.percentage).toFixed(1)}%)
+                            </div>
                           )}
                         </div>
                       </div>
@@ -1541,6 +1617,11 @@ export const BallotWorkspace = ({ initialTab = null }) => {
               })}
             </div>
           </div>
+
+          {/* Instant-Runoff Round-by-Round Elimination & Transfers (Ranked-Choice Mode) */}
+          {election.votingRule === 'RANKED_CHOICE' && (
+            <InstantRunoffBreakdown irv={summary.irv} isOfficial={summary.isOfficial} />
+          )}
 
           {/* Uploaded Ballots Audit Table */}
           <div className="ls-card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -1666,6 +1747,8 @@ export const BallotWorkspace = ({ initialTab = null }) => {
           electionId={election.id}
           voteItem={adjudicatingVote}
           parties={activeParties}
+          votingRule={election.votingRule || 'PLURALITY'}
+          maxSelections={election.maxSelections || 1}
           onClose={() => !isAdjudicating && setAdjudicatingVote(null)}
           onAdjudicate={handleAdjudicateSubmit}
           isSubmitting={isAdjudicating}

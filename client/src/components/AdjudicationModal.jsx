@@ -1,22 +1,57 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * Side-by-Side Ballot Adjudication Modal
  * Left pane: high-res PNG preview, embedded PDF viewer, or raw CSV/OCR text snippet
- * Right pane: official party selection + Mark Undervote / Mark Overvote controls
+ * Right pane: official party selection (single or ranked preferences) + Mark Undervote / Overvote controls
  */
 export const AdjudicationModal = ({
   electionId,
   voteItem,
   parties = [],
+  votingRule = 'PLURALITY',
+  maxSelections = 1,
   onClose,
   onAdjudicate,
   isSubmitting = false,
 }) => {
+  const isRanked = votingRule === 'RANKED_CHOICE';
   const [selectedPartyId, setSelectedPartyId] = useState(
     voteItem?.auditMetadata?.matchedPartiesCandidate?.[0]?.id || ''
   );
+  const [rankedPartyIds, setRankedPartyIds] = useState(() => {
+    if (Array.isArray(voteItem?.auditMetadata?.rankedPartyIds)) {
+      return voteItem.auditMetadata.rankedPartyIds;
+    }
+    if (Array.isArray(voteItem?.auditMetadata?.matchedPartiesCandidate)) {
+      return voteItem.auditMetadata.matchedPartiesCandidate.map((c) => c.id);
+    }
+    return [];
+  });
   const [notes, setNotes] = useState('');
+
+  const handleToggleRankParty = (partyId) => {
+    setRankedPartyIds((prev) => {
+      if (prev.includes(partyId)) {
+        return prev.filter((id) => id !== partyId);
+      }
+      if (prev.length >= maxSelections) {
+        return prev;
+      }
+      return [...prev, partyId];
+    });
+  };
+
+  const handleMoveRank = (idx, dir) => {
+    setRankedPartyIds((prev) => {
+      const target = idx + dir;
+      if (target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      [copy[idx], copy[target]] = [copy[target], copy[idx]];
+      return copy;
+    });
+  };
 
   useEffect(() => {
     const handleEsc = (e) => {
@@ -34,12 +69,16 @@ export const AdjudicationModal = ({
   const meta = voteItem.auditMetadata || {};
   const snippet = meta.ocrSnippet || meta.snippet || upload.rawExtractedText || '';
 
-  return (
+  return createPortal(
     <div
       className="ls-modal-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="adjudicate-modal-title"
+      style={{
+        backgroundColor: 'rgba(15, 23, 42, 0.28)',
+        backdropFilter: 'blur(3px)',
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting) onClose();
       }}
@@ -195,9 +234,112 @@ export const AdjudicationModal = ({
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '16px' }}>
             <div>
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>
-                Assign Official Ballot Determination
+                {isRanked
+                  ? `Assign Ranked Preferences (Click in order, up to ${maxSelections})`
+                  : 'Assign Official Ballot Determination'}
               </div>
 
+              {isRanked ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
+                  {parties.map((party) => {
+                    const rankIndex = rankedPartyIds.indexOf(party.id);
+                    const isRankedSelected = rankIndex !== -1;
+                    return (
+                      <div
+                        key={party.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '10px',
+                          padding: '10px 12px',
+                          borderRadius: '10px',
+                          border: isRankedSelected ? '1.5px solid #6d28d9' : '1px solid #e2e8f0',
+                          backgroundColor: isRankedSelected ? '#f5f3ff' : '#ffffff',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleToggleRankParty(party.id)}
+                          style={{
+                            flex: 1,
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: '24px',
+                              height: '24px',
+                              borderRadius: '9999px',
+                              backgroundColor: isRankedSelected ? '#6d28d9' : '#f1f5f9',
+                              color: isRankedSelected ? '#ffffff' : '#64748b',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {isRankedSelected ? rankIndex + 1 : '+'}
+                          </span>
+                          <span
+                            style={{
+                              width: '10px',
+                              height: '10px',
+                              borderRadius: '50%',
+                              backgroundColor: party.colorHex || '#4f46e5',
+                              flexShrink: 0,
+                            }}
+                          />
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>
+                              {party.name}
+                            </div>
+                            {party.candidateName && (
+                              <div style={{ fontSize: '12px', color: '#64748b' }}>
+                                {party.candidateName}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+
+                        {isRankedSelected && (
+                          <div style={{ display: 'inline-flex', gap: '4px' }}>
+                            <button
+                              type="button"
+                              className="ls-btn ls-btn-outline ls-btn-sm"
+                              disabled={rankIndex === 0}
+                              onClick={() => handleMoveRank(rankIndex, -1)}
+                              aria-label="Move preference higher"
+                              style={{ padding: '0 6px', height: '26px' }}
+                            >
+                              <i className="ri-arrow-up-s-line" />
+                            </button>
+                            <button
+                              type="button"
+                              className="ls-btn ls-btn-outline ls-btn-sm"
+                              disabled={rankIndex === rankedPartyIds.length - 1}
+                              onClick={() => handleMoveRank(rankIndex, 1)}
+                              aria-label="Move preference lower"
+                              style={{ padding: '0 6px', height: '26px' }}
+                            >
+                              <i className="ri-arrow-down-s-line" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
                 {parties.map((party) => {
                   const isSelected = Number(selectedPartyId) === party.id;
@@ -260,6 +402,7 @@ export const AdjudicationModal = ({
                   );
                 })}
               </div>
+              )}
 
               <div className="ls-form-group" style={{ marginBottom: 0 }}>
                 <label className="ls-label" htmlFor="adj-notes">
@@ -278,21 +421,41 @@ export const AdjudicationModal = ({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
-              <button
-                type="button"
-                className="ls-btn ls-btn-primary"
-                disabled={!selectedPartyId || isSubmitting}
-                onClick={() =>
-                  onAdjudicate(voteItem.id, {
-                    action: 'ASSIGN_PARTY',
-                    partyId: Number(selectedPartyId),
-                    notes,
-                  })
-                }
-                style={{ width: '100%', backgroundColor: '#6d28d9', borderColor: '#6d28d9', borderRadius: '10px' }}
-              >
-                {isSubmitting ? 'Recording Decision...' : 'Confirm & Count for Selected Party'}
-              </button>
+              {isRanked ? (
+                <button
+                  type="button"
+                  className="ls-btn ls-btn-primary"
+                  disabled={rankedPartyIds.length === 0 || isSubmitting}
+                  onClick={() =>
+                    onAdjudicate(voteItem.id, {
+                      action: 'ASSIGN_RANKED_PREFERENCES',
+                      rankedPartyIds,
+                      notes,
+                    })
+                  }
+                  style={{ width: '100%', backgroundColor: '#6d28d9', borderColor: '#6d28d9', borderRadius: '10px' }}
+                >
+                  {isSubmitting
+                    ? 'Recording Decision...'
+                    : `Confirm Ranked Preferences (${rankedPartyIds.length} ranked)`}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ls-btn ls-btn-primary"
+                  disabled={!selectedPartyId || isSubmitting}
+                  onClick={() =>
+                    onAdjudicate(voteItem.id, {
+                      action: 'ASSIGN_PARTY',
+                      partyId: Number(selectedPartyId),
+                      notes,
+                    })
+                  }
+                  style={{ width: '100%', backgroundColor: '#6d28d9', borderColor: '#6d28d9', borderRadius: '10px' }}
+                >
+                  {isSubmitting ? 'Recording Decision...' : 'Confirm & Count for Selected Party'}
+                </button>
+              )}
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <button
@@ -327,6 +490,7 @@ export const AdjudicationModal = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
