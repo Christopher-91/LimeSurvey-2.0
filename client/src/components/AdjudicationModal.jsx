@@ -119,9 +119,42 @@ export const AdjudicationModal = ({
         >
           {/* Left Pane: Visual Artifact & Extracted Snippet */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Ballot Artifact Preview ({fileFormat.toUpperCase()})
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Ballot Artifact Preview ({fileFormat.toUpperCase()})
+              </span>
+              {meta.electionGuard?.verified && (
+                <span className="ls-badge ls-badge-success" style={{ textTransform: 'none', fontSize: '11px' }}>
+                  <i className="ri-qr-scan-2-line" /> Election Code Verified ({meta.electionGuard.method})
+                </span>
+              )}
             </div>
+
+            {(meta.wrongElectionMismatch || meta.electionGuard?.mismatch) && (
+              <div
+                role="alert"
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  backgroundColor: '#fef2f2',
+                  border: '1.5px solid #ef4444',
+                  color: '#991b1b',
+                  fontSize: '12.5px',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '8px',
+                }}
+              >
+                <i className="ri-qr-scan-2-line" style={{ marginTop: '2px', flexShrink: 0, fontSize: '16px' }} />
+                <div>
+                  <div style={{ fontWeight: 700 }}>Wrong-Election Guard Mismatch ({meta.electionGuard?.method || 'HEADER'})</div>
+                  <div>
+                    Expected <code>{meta.electionGuard?.expectedElectionCode}</code>, but detected{' '}
+                    <code>{(meta.electionGuard?.detectedCodes || []).join(', ')}</code> on this ballot.
+                  </div>
+                </div>
+              </div>
+            )}
 
             {meta.reason && (
               <div

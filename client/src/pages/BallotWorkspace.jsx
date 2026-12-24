@@ -55,6 +55,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [duplicateWarnings, setDuplicateWarnings] = useState([]);
+  const [wrongElectionWarnings, setWrongElectionWarnings] = useState([]);
   const [adjudicatingVote, setAdjudicatingVote] = useState(null);
   const [isAdjudicating, setIsAdjudicating] = useState(false);
   const [previewUpload, setPreviewUpload] = useState(null);
@@ -219,6 +220,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
 
     setIsUploading(true);
     setDuplicateWarnings([]);
+    setWrongElectionWarnings([]);
 
     try {
       const formData = new FormData();
@@ -234,15 +236,26 @@ export const BallotWorkspace = ({ initialTab = null }) => {
         if (dupes.length > 0) {
           setDuplicateWarnings(dupes);
         }
+        const mismatches = res.data.wrongElectionWarnings || [];
+        if (mismatches.length > 0) {
+          setWrongElectionWarnings(mismatches);
+        }
         const uploadedCount = res.data.processedUploads?.length || 0;
         const flaggedCount = (res.data.newlyFlaggedVotes || []).reduce(
           (acc, x) => acc + x.flaggedCount,
           0
         );
-        showToast(
-          `Processed ${uploadedCount} ballot file(s).${flaggedCount > 0 ? ` ${flaggedCount} item(s) flagged for adjudication.` : ''}`,
-          flaggedCount > 0 ? 'info' : 'success'
-        );
+        if (mismatches.length > 0) {
+          showToast(
+            `Wrong-Election Guard flagged ${mismatches.length} mismatched ballot(s) for adjudication!`,
+            'error'
+          );
+        } else {
+          showToast(
+            `Processed ${uploadedCount} ballot file(s).${flaggedCount > 0 ? ` ${flaggedCount} item(s) flagged for adjudication.` : ''}`,
+            flaggedCount > 0 ? 'info' : 'success'
+          );
+        }
         if (flaggedCount > 0) {
           setStep3SubTab('adjudicate');
         }
@@ -1111,6 +1124,33 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                 </div>
               </div>
 
+              {/* Wrong-Election Guard Warning Banner */}
+              {wrongElectionWarnings.length > 0 && (
+                <div
+                  role="alert"
+                  style={{
+                    marginTop: '16px',
+                    padding: '12px 16px',
+                    borderRadius: '10px',
+                    backgroundColor: '#fef2f2',
+                    border: '1.5px solid #ef4444',
+                    color: '#991b1b',
+                    fontSize: '13px',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <i className="ri-qr-scan-2-line" /> Wrong-Election Guard Triggered ({wrongElectionWarnings.length})
+                  </div>
+                  {wrongElectionWarnings.map((w, i) => (
+                    <div key={i}>
+                      &bull; <strong>{w.filename}</strong>: Detected code{' '}
+                      <code>{(w.detectedCodes || []).join(', ')}</code> (expected{' '}
+                      <code>{w.expectedElectionCode}</code>) via {w.method}. Routed to Adjudication.
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Duplicate SHA-256 Warning Banner */}
               {duplicateWarnings.length > 0 && (
                 <div
@@ -1216,17 +1256,35 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                             </span>
                           </td>
                           <td>
-                            <span
-                              className="ls-badge"
-                              style={{
-                                backgroundColor: item.status === 'OVERVOTE' ? '#fee2e2' : '#fef3c7',
-                                color: item.status === 'OVERVOTE' ? '#991b1b' : '#92400e',
-                                border: `1px solid ${item.status === 'OVERVOTE' ? '#fecaca' : '#fde68a'}`,
-                                textTransform: 'none',
-                              }}
-                            >
-                              {item.status === 'OVERVOTE' ? 'Overvote (Review)' : 'Needs Adjudication'}
-                            </span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                              <span
+                                className="ls-badge"
+                                style={{
+                                  backgroundColor:
+                                    item.auditMetadata?.wrongElectionMismatch || item.auditMetadata?.electionGuard?.mismatch
+                                      ? '#fef2f2'
+                                      : item.status === 'OVERVOTE'
+                                      ? '#fee2e2'
+                                      : '#fef3c7',
+                                  color:
+                                    item.auditMetadata?.wrongElectionMismatch || item.auditMetadata?.electionGuard?.mismatch || item.status === 'OVERVOTE'
+                                      ? '#991b1b'
+                                      : '#92400e',
+                                  border: `1px solid ${
+                                    item.auditMetadata?.wrongElectionMismatch || item.auditMetadata?.electionGuard?.mismatch || item.status === 'OVERVOTE'
+                                      ? '#fecaca'
+                                      : '#fde68a'
+                                  }`,
+                                  textTransform: 'none',
+                                }}
+                              >
+                                {item.auditMetadata?.wrongElectionMismatch || item.auditMetadata?.electionGuard?.mismatch
+                                  ? 'Wrong Election'
+                                  : item.status === 'OVERVOTE'
+                                  ? 'Overvote (Review)'
+                                  : 'Needs Adjudication'}
+                              </span>
+                            </div>
                           </td>
                           <td style={{ maxWidth: '300px', fontSize: '12.5px', color: '#475569' }}>
                             {item.auditMetadata?.reason || 'Ambiguous selection'}
@@ -1680,26 +1738,39 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                         </td>
                         <td style={{ textAlign: 'center', fontWeight: 600 }}>{u.ballotsExtracted}</td>
                         <td>
-                          <span
-                            className="ls-badge"
-                            style={{
-                              backgroundColor:
-                                u.aggregateStatus.includes('Needs')
-                                  ? '#fef3c7'
-                                  : u.aggregateStatus === 'Overvote'
-                                  ? '#fee2e2'
-                                  : '#eef2ff',
-                              color:
-                                u.aggregateStatus.includes('Needs')
-                                  ? '#92400e'
-                                  : u.aggregateStatus === 'Overvote'
-                                  ? '#991b1b'
-                                  : '#3730a3',
-                              textTransform: 'none',
-                            }}
-                          >
-                            {u.aggregateStatus}
-                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <span
+                              className="ls-badge"
+                              style={{
+                                backgroundColor:
+                                  u.aggregateStatus === 'Wrong Election'
+                                    ? '#fef2f2'
+                                    : u.aggregateStatus.includes('Needs')
+                                    ? '#fef3c7'
+                                    : u.aggregateStatus === 'Overvote'
+                                    ? '#fee2e2'
+                                    : '#eef2ff',
+                                color:
+                                  u.aggregateStatus === 'Wrong Election' || u.aggregateStatus === 'Overvote'
+                                    ? '#991b1b'
+                                    : u.aggregateStatus.includes('Needs')
+                                    ? '#92400e'
+                                    : '#3730a3',
+                                textTransform: 'none',
+                              }}
+                            >
+                              {u.aggregateStatus}
+                            </span>
+                            {u.electionGuard?.verified && (
+                              <span
+                                className="ls-badge ls-badge-success"
+                                title={`Verified via ${u.electionGuard.method}`}
+                                style={{ textTransform: 'none', fontSize: '10.5px' }}
+                              >
+                                <i className="ri-qr-scan-2-line" /> Guard Verified
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td style={{ fontSize: '12.5px', color: '#64748b', whiteSpace: 'nowrap' }}>
                           {new Date(u.uploadedAt).toLocaleString()}
