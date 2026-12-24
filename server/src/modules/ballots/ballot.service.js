@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
+import QRCode from 'qrcode';
 import { prisma } from '../../config/db.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
@@ -387,7 +388,13 @@ export class BallotService {
       ).length;
 
       let aggregateStatus = 'Counted';
-      if (needsAdjCount > 0) aggregateStatus = 'Needs Adjudication';
+      const hasWrongElectionMismatch = uVotes.some(
+        (v) => v.auditMetadata?.wrongElectionMismatch || v.auditMetadata?.electionGuard?.mismatch
+      );
+      const guardVote = uVotes.find((v) => v.auditMetadata?.electionGuard)?.auditMetadata?.electionGuard;
+
+      if (hasWrongElectionMismatch) aggregateStatus = 'Wrong Election';
+      else if (needsAdjCount > 0) aggregateStatus = 'Needs Adjudication';
       else if (overvoteCount > 0 && validCount === 0) aggregateStatus = 'Overvote';
       else if (undervoteCount > 0 && validCount === 0) aggregateStatus = 'Undervote';
       else if (overvoteCount > 0 || undervoteCount > 0) aggregateStatus = 'Counted (Mixed)';
@@ -400,6 +407,7 @@ export class BallotService {
         overvoteCount,
         needsAdjudicationCount: needsAdjCount,
         aggregateStatus,
+        electionGuard: guardVote || null,
       };
     });
 
@@ -513,6 +521,13 @@ export class BallotService {
     }
 
     if (fmt === 'pdf') {
+      const qrBuffer = await QRCode.toBuffer(`LS-BALLOT:${election.electionCode}`, {
+        errorCorrectionLevel: 'M',
+        margin: 1,
+        width: 148,
+        color: { dark: '#0f172a', light: '#ffffff' },
+      });
+
       const doc = new PDFDocument({ margin: 50, size: 'A4' });
       const chunks = [];
       doc.on('data', (c) => chunks.push(c));
@@ -521,13 +536,15 @@ export class BallotService {
         doc.on('end', () => resolve(Buffer.concat(chunks)));
         doc.on('error', reject);
 
-        // Header bar
-        doc.rect(50, 45, 495, 78).fill('#0f172a');
+        // Header bar with embedded machine-readable Election Code + QR Verification Guard
+        doc.rect(50, 45, 495, 86).fill('#0f172a');
         doc
           .fillColor('#ffffff')
           .font('Helvetica-Bold')
-          .fontSize(18)
-          .text(isRanked ? 'OFFICIAL RANKED-CHOICE PAPER BALLOT' : 'OFFICIAL PAPER BALLOT', 66, 60);
+          .fontSize(17)
+          .text(isRanked ? 'OFFICIAL RANKED-CHOICE PAPER BALLOT' : 'OFFICIAL PAPER BALLOT', 66, 58, {
+            width: 382,
+          });
         doc
           .font('Helvetica')
           .fontSize(10)
@@ -535,16 +552,26 @@ export class BallotService {
           .text(
             `${election.country}  >  ${election.stateRegion}  >  ${election.district}`,
             66,
-            84
+            82,
+            { width: 382 }
           );
         doc
-          .font('Helvetica-Bold')
-          .fontSize(10)
+          .font('Courier-Bold')
+          .fontSize(10.5)
           .fillColor('#a5b4fc')
-          .text(`Election Code: ${election.electionCode}`, 66, 100);
+          .text(`ELECTION-CODE: ${election.electionCode}`, 66, 102, { width: 382 });
+
+        // QR Code Guard Badge (top-right inside header)
+        doc.roundedRect(462, 50, 74, 76, 4).fill('#ffffff');
+        doc.image(qrBuffer, 467, 53, { width: 64, height: 64 });
+        doc
+          .fillColor('#0f172a')
+          .font('Helvetica-Bold')
+          .fontSize(6.5)
+          .text('QR GUARD', 462, 118, { width: 74, align: 'center' });
 
         // Title & Rules
-        let y = 142;
+        let y = 148;
         doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(15).text(election.title, 50, y);
         y += 22;
 
@@ -685,6 +712,7 @@ export class BallotService {
     const processedUploads = [];
     const rejectedDuplicates = [];
     const newlyFlaggedVotes = [];
+    const wrongElectionWarnings = [];
 
     for (const file of files) {
       const ext = path.extname(file.originalname || '').toLowerCase().replace('.', '');
@@ -725,15 +753,33 @@ export class BallotService {
       const storedPath = path.join(electionUploadDir, safeName);
       fs.writeFileSync(storedPath, file.buffer);
 
-      // Format-specific extraction
+      // Format-specific extraction (with Wrong-Election Guard verification)
       const elVotingRule = election.votingRule || 'PLURALITY';
       let parsedResult;
       if (ext === 'csv') {
-        parsedResult = await parseCsvBallot(file.buffer, election.parties, election.maxSelections, elVotingRule);
+        parsedResult = await parseCsvBallot(
+          file.buffer,
+          election.parties,
+          election.maxSelections,
+          elVotingRule,
+          election.electionCode
+        );
       } else if (ext === 'pdf') {
-        parsedResult = await parsePdfBallot(file.buffer, election.parties, election.maxSelections, elVotingRule);
+        parsedResult = await parsePdfBallot(
+          file.buffer,
+          election.parties,
+          election.maxSelections,
+          elVotingRule,
+          election.electionCode
+        );
       } else {
-        parsedResult = await parsePngBallot(file.buffer, election.parties, election.maxSelections, elVotingRule);
+        parsedResult = await parsePngBallot(
+          file.buffer,
+          election.parties,
+          election.maxSelections,
+          elVotingRule,
+          election.electionCode
+        );
       }
 
       try {
@@ -784,6 +830,20 @@ export class BallotService {
             flaggedCount: flagged.length,
           });
         }
+
+        const guardMismatch = parsedResult.votes.find(
+          (v) => v.auditMetadata?.wrongElectionMismatch || v.auditMetadata?.electionGuard?.mismatch
+        );
+        if (guardMismatch) {
+          wrongElectionWarnings.push({
+            filename: file.originalname,
+            uploadId: createdUpload.id,
+            expectedElectionCode: election.electionCode,
+            detectedCodes: guardMismatch.auditMetadata?.electionGuard?.detectedCodes || [],
+            method: guardMismatch.auditMetadata?.electionGuard?.method || 'HEADER',
+            reason: guardMismatch.auditMetadata?.reason,
+          });
+        }
       } catch (err) {
         // Handle race-condition P2002 duplicate constraint cleanly
         if (err.code === 'P2002') {
@@ -827,6 +887,7 @@ export class BallotService {
       processedUploads,
       rejectedDuplicates,
       newlyFlaggedVotes,
+      wrongElectionWarnings,
       ...details,
     };
   }

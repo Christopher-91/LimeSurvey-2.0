@@ -2,10 +2,113 @@ import os from 'os';
 import path from 'path';
 import { Readable } from 'stream';
 import csvParser from 'csv-parser';
+import jsQR from 'jsqr';
 import { PDFParse } from 'pdf-parse';
+import { PNG } from 'pngjs';
 import { createWorker } from 'tesseract.js';
 
 const TESSERACT_CACHE_DIR = path.join(os.tmpdir(), 'limesurvey-tesseract-cache');
+
+/**
+ * Decodes a QR code embedded in a PNG ballot image buffer (returns payload string or null).
+ */
+export function decodeQrFromPng(buffer) {
+  try {
+    const png = PNG.sync.read(buffer);
+    if (!png || !png.data || !png.width || !png.height) return null;
+    const decoded = jsQR(new Uint8ClampedArray(png.data), png.width, png.height, {
+      inversionAttempts: 'attemptBoth',
+    });
+    return decoded?.data ? String(decoded.data).trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extracts machine-readable election codes from QR payloads or header/footer text.
+ */
+export function extractElectionCodesFromText(text) {
+  const src = String(text || '');
+  if (!src.trim()) return [];
+
+  const found = new Set();
+  const patterns = [
+    /LS-BALLOT[:|\s]+([A-Z0-9-]{6,32})/gi,
+    /(?:ELECTION[-_\s]*CODE|VERIFICATION\s+CODE)\s*[:=]\s*([A-Z0-9-]{6,32})/gi,
+    /\b((?:LS|VX)-\d{4}-[A-Z0-9]{2,4}-[A-Z0-9]{4,10})\b/gi,
+  ];
+
+  for (const rx of patterns) {
+    let m;
+    while ((m = rx.exec(src)) !== null) {
+      if (m[1]) {
+        found.add(m[1].trim().toUpperCase());
+      }
+    }
+  }
+  return Array.from(found);
+}
+
+/**
+ * Verifies decoded QR payload and extracted ballot text against the expected electionCode.
+ */
+export function verifyElectionCodeGuard({ expectedElectionCode, qrPayload = null, rawText = '' }) {
+  if (!expectedElectionCode) {
+    return {
+      verified: false,
+      mismatch: false,
+      status: 'SKIPPED',
+      expectedElectionCode: null,
+      detectedCodes: [],
+      method: null,
+      qrPayload: qrPayload || null,
+    };
+  }
+
+  const expected = String(expectedElectionCode).trim().toUpperCase();
+  const qrCodes = qrPayload ? extractElectionCodesFromText(qrPayload) : [];
+  const textCodes = rawText ? extractElectionCodesFromText(rawText) : [];
+  const detectedCodes = Array.from(new Set([...qrCodes, ...textCodes]));
+
+  if (detectedCodes.length === 0) {
+    return {
+      verified: false,
+      mismatch: false,
+      status: 'NO_HEADER_CODE',
+      expectedElectionCode: expected,
+      detectedCodes: [],
+      method: null,
+      qrPayload: qrPayload || null,
+    };
+  }
+
+  const qrMatches = qrCodes.includes(expected);
+  const textMatches = textCodes.includes(expected);
+  const hasOtherCode = detectedCodes.some((c) => c !== expected);
+
+  if (detectedCodes.includes(expected) && !hasOtherCode) {
+    return {
+      verified: true,
+      mismatch: false,
+      status: 'VERIFIED_MATCH',
+      expectedElectionCode: expected,
+      detectedCodes,
+      method: qrMatches && textMatches ? 'QR_AND_HEADER' : qrMatches ? 'QR_CODE' : 'HEADER_TEXT',
+      qrPayload: qrPayload || null,
+    };
+  }
+
+  return {
+    verified: false,
+    mismatch: true,
+    status: 'WRONG_ELECTION_MISMATCH',
+    expectedElectionCode: expected,
+    detectedCodes,
+    method: qrCodes.length > 0 && !qrMatches ? 'QR_CODE' : 'HEADER_TEXT',
+    qrPayload: qrPayload || null,
+  };
+}
 
 function normalize(val) {
   return String(val || '')
@@ -178,7 +281,13 @@ function getRankedColumnsFromRow(row) {
 /**
  * Parses a CSV ballot batch buffer deterministically.
  */
-export async function parseCsvBallot(buffer, parties, maxSelections = 1, votingRule = 'PLURALITY') {
+export async function parseCsvBallot(
+  buffer,
+  parties,
+  maxSelections = 1,
+  votingRule = 'PLURALITY',
+  expectedElectionCode = null
+) {
   const rows = await new Promise((resolve, reject) => {
     const parsedRows = [];
     Readable.from(buffer)
@@ -212,6 +321,34 @@ export async function parseCsvBallot(buffer, parties, maxSelections = 1, votingR
   rows.forEach((row, idx) => {
     const rowIndex = idx + 1;
     const ballotId = row.ballot_id || row.id || `ROW-${rowIndex}`;
+
+    // Optional Wrong-Election Guard check if CSV includes an election_code column
+    const rowCodeRaw = row.election_code ?? row.electioncode ?? '';
+    const rowCode = String(rowCodeRaw || '').trim().toUpperCase();
+    if (expectedElectionCode && rowCode && rowCode !== String(expectedElectionCode).trim().toUpperCase()) {
+      votes.push({
+        rowIndex,
+        partyId: null,
+        status: 'NEEDS_ADJUDICATION',
+        extractionMethod: 'CSV',
+        confidenceScore: 0,
+        auditMetadata: {
+          ballotId,
+          rawRow: row,
+          wrongElectionMismatch: true,
+          electionGuard: {
+            verified: false,
+            mismatch: true,
+            status: 'WRONG_ELECTION_MISMATCH',
+            expectedElectionCode: String(expectedElectionCode).trim().toUpperCase(),
+            detectedCodes: [rowCode],
+            method: 'CSV_COLUMN',
+          },
+          reason: `Wrong-Election Guard: CSV row election_code "${rowCode}" does not match expected "${expectedElectionCode}".`,
+        },
+      });
+      return;
+    }
 
     if (votingRule === 'RANKED_CHOICE') {
       const rankCols = getRankedColumnsFromRow(row);
@@ -455,7 +592,13 @@ export async function parseCsvBallot(buffer, parties, maxSelections = 1, votingR
 /**
  * Parses an uploaded PDF ballot (embedded text via pdf-parse; routes scanned/ambiguous PDFs safely).
  */
-export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingRule = 'PLURALITY') {
+export async function parsePdfBallot(
+  buffer,
+  parties,
+  maxSelections = 1,
+  votingRule = 'PLURALITY',
+  expectedElectionCode = null
+) {
   let rawText = '';
   try {
     const parser = new PDFParse({ data: buffer });
@@ -492,6 +635,7 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingR
           extractionMethod: 'PDF_TEXT',
           confidenceScore: 0,
           auditMetadata: {
+            electionGuard: verifyElectionCodeGuard({ expectedElectionCode, rawText: '' }),
             reason: 'PDF contains no selectable text (scanned image ballot); routed for visual adjudication.',
           },
         },
@@ -499,11 +643,43 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingR
     };
   }
 
+  // Wrong-Election Guard check on machine-readable header/footer code in PDF text
+  const guard = verifyElectionCodeGuard({ expectedElectionCode, rawText });
+  if (guard.mismatch) {
+    return {
+      rawExtractedText: rawText,
+      votes: [
+        {
+          rowIndex: 1,
+          partyId: null,
+          status: 'NEEDS_ADJUDICATION',
+          extractionMethod: 'PDF_TEXT',
+          confidenceScore: 0,
+          auditMetadata: {
+            wrongElectionMismatch: true,
+            electionGuard: guard,
+            snippet: rawText.slice(0, 600),
+            reason: `Wrong-Election Guard: PDF ballot carries election code "${guard.detectedCodes.join(', ')}" instead of "${guard.expectedElectionCode}".`,
+          },
+        },
+      ],
+    };
+  }
+
+  const withGuard = (votesList) =>
+    votesList.map((v) => ({
+      ...v,
+      auditMetadata: {
+        ...(v.auditMetadata || {}),
+        electionGuard: guard,
+      },
+    }));
+
   // Check for explicit undervote / blank ballot marker
   if (/\b(selected\s*:\s*none|undervote|blank\s+ballot)\b/i.test(rawText)) {
     return {
       rawExtractedText: rawText,
-      votes: [
+      votes: withGuard([
         {
           rowIndex: 1,
           partyId: null,
@@ -515,7 +691,7 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingR
             reason: 'Explicit blank / undervote indicator found in PDF text.',
           },
         },
-      ],
+      ]),
     };
   }
 
@@ -526,7 +702,7 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingR
     if (hasDuplicateRankNumbers || rankedParties.length > maxSelections) {
       return {
         rawExtractedText: rawText,
-        votes: [
+        votes: withGuard([
           {
             rowIndex: 1,
             partyId: null,
@@ -541,14 +717,14 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingR
                 : `Ranked ${rankedParties.length} choices exceeding max allowed (${maxSelections}).`,
             },
           },
-        ],
+        ]),
       };
     }
 
     if (rankedParties.length === 0) {
       return {
         rawExtractedText: rawText,
-        votes: [
+        votes: withGuard([
           {
             rowIndex: 1,
             partyId: null,
@@ -560,13 +736,13 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingR
               reason: 'No unambiguous numbered rank lines (e.g. "1. Party", "Rank 1: Party") detected in PDF.',
             },
           },
-        ],
+        ]),
       };
     }
 
     return {
       rawExtractedText: rawText,
-      votes: [
+      votes: withGuard([
         {
           rowIndex: 1,
           partyId: rankedParties[0].id,
@@ -581,7 +757,7 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingR
             snippet: rawText.slice(0, 600),
           },
         },
-      ],
+      ]),
     };
   }
 
@@ -590,7 +766,7 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingR
   if (matchedParties.length === 0) {
     return {
       rawExtractedText: rawText,
-      votes: [
+      votes: withGuard([
         {
           rowIndex: 1,
           partyId: null,
@@ -602,14 +778,14 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingR
             reason: 'No unambiguous selection mark ([X], ✓, Selected:) matched a locked party in PDF text.',
           },
         },
-      ],
+      ]),
     };
   }
 
   if (matchedParties.length > maxSelections) {
     return {
       rawExtractedText: rawText,
-      votes: [
+      votes: withGuard([
         {
           rowIndex: 1,
           partyId: null,
@@ -623,31 +799,66 @@ export async function parsePdfBallot(buffer, parties, maxSelections = 1, votingR
             reason: `Detected ${matchedParties.length} marked parties exceeding max_selections (${maxSelections}).`,
           },
         },
-      ],
+      ]),
     };
   }
 
   return {
     rawExtractedText: rawText,
-    votes: matchedParties.map((party, idx) => ({
-      rowIndex: 1,
-      partyId: party.id,
-      status: 'COUNTED',
-      extractionMethod: 'PDF_TEXT',
-      confidenceScore: 96,
-      auditMetadata: {
-        selectionIndex: idx + 1,
-        matchedLines,
-        snippet: rawText.slice(0, 600),
-      },
-    })),
+    votes: withGuard(
+      matchedParties.map((party, idx) => ({
+        rowIndex: 1,
+        partyId: party.id,
+        status: 'COUNTED',
+        extractionMethod: 'PDF_TEXT',
+        confidenceScore: 96,
+        auditMetadata: {
+          selectionIndex: idx + 1,
+          matchedLines,
+          snippet: rawText.slice(0, 600),
+        },
+      }))
+    ),
   };
 }
 
 /**
- * Parses a scanned .png image ballot using Tesseract OCR.js.
+ * Parses a scanned .png image ballot using QR decoding (jsQR) + Tesseract OCR.js.
  */
-export async function parsePngBallot(buffer, parties, maxSelections = 1, votingRule = 'PLURALITY') {
+export async function parsePngBallot(
+  buffer,
+  parties,
+  maxSelections = 1,
+  votingRule = 'PLURALITY',
+  expectedElectionCode = null
+) {
+  const qrPayload = decodeQrFromPng(buffer);
+  const qrEarlyGuard = verifyElectionCodeGuard({
+    expectedElectionCode,
+    qrPayload,
+    rawText: '',
+  });
+
+  if (qrEarlyGuard.mismatch) {
+    return {
+      rawExtractedText: qrPayload ? `[QR] ${qrPayload}` : '',
+      votes: [
+        {
+          rowIndex: 1,
+          partyId: null,
+          status: 'NEEDS_ADJUDICATION',
+          extractionMethod: 'OCR',
+          confidenceScore: 0,
+          auditMetadata: {
+            wrongElectionMismatch: true,
+            electionGuard: qrEarlyGuard,
+            reason: `Wrong-Election Guard (QR): Embedded QR code carries "${qrEarlyGuard.detectedCodes.join(', ')}" instead of "${qrEarlyGuard.expectedElectionCode}".`,
+          },
+        },
+      ],
+    };
+  }
+
   let rawText = '';
   let confidence = 0;
 
@@ -661,7 +872,7 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1, votingR
     confidence = Number(result?.data?.confidence || 0);
   } catch (err) {
     return {
-      rawExtractedText: '',
+      rawExtractedText: qrPayload ? `[QR] ${qrPayload}` : '',
       votes: [
         {
           rowIndex: 1,
@@ -670,6 +881,7 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1, votingR
           extractionMethod: 'OCR',
           confidenceScore: 0,
           auditMetadata: {
+            electionGuard: qrEarlyGuard,
             reason: `OCR engine fallback to manual adjudication: ${err.message}`,
           },
         },
@@ -681,10 +893,42 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1, votingR
     }
   }
 
+  const guard = verifyElectionCodeGuard({ expectedElectionCode, qrPayload, rawText });
+  if (guard.mismatch) {
+    return {
+      rawExtractedText: rawText || (qrPayload ? `[QR] ${qrPayload}` : ''),
+      votes: [
+        {
+          rowIndex: 1,
+          partyId: null,
+          status: 'NEEDS_ADJUDICATION',
+          extractionMethod: 'OCR',
+          confidenceScore: 0,
+          auditMetadata: {
+            wrongElectionMismatch: true,
+            electionGuard: guard,
+            ocrConfidence: confidence,
+            ocrSnippet: rawText.slice(0, 600),
+            reason: `Wrong-Election Guard: Scanned ballot carries election code "${guard.detectedCodes.join(', ')}" instead of "${guard.expectedElectionCode}".`,
+          },
+        },
+      ],
+    };
+  }
+
+  const withGuard = (votesList) =>
+    votesList.map((v) => ({
+      ...v,
+      auditMetadata: {
+        ...(v.auditMetadata || {}),
+        electionGuard: guard,
+      },
+    }));
+
   if (!rawText) {
     return {
-      rawExtractedText: '',
-      votes: [
+      rawExtractedText: qrPayload ? `[QR] ${qrPayload}` : '',
+      votes: withGuard([
         {
           rowIndex: 1,
           partyId: null,
@@ -696,7 +940,7 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1, votingR
             reason: 'OCR extracted no readable text from image; routed for manual adjudication.',
           },
         },
-      ],
+      ]),
     };
   }
 
@@ -707,7 +951,7 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1, votingR
     if (hasDuplicateRankNumbers || rankedParties.length > maxSelections) {
       return {
         rawExtractedText: rawText,
-        votes: [
+        votes: withGuard([
           {
             rowIndex: 1,
             partyId: null,
@@ -723,14 +967,14 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1, votingR
                 : `OCR detected ${rankedParties.length} ranked choices exceeding max allowed (${maxSelections}).`,
             },
           },
-        ],
+        ]),
       };
     }
 
     if (rankedParties.length >= 1 && confidence >= 65) {
       return {
         rawExtractedText: rawText,
-        votes: [
+        votes: withGuard([
           {
             rowIndex: 1,
             partyId: rankedParties[0].id,
@@ -746,13 +990,13 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1, votingR
               ocrSnippet: rawText.slice(0, 600),
             },
           },
-        ],
+        ]),
       };
     }
 
     return {
       rawExtractedText: rawText,
-      votes: [
+      votes: withGuard([
         {
           rowIndex: 1,
           partyId: null,
@@ -770,83 +1014,17 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1, votingR
                 : `OCR confidence (${confidence.toFixed(1)}%) below auto-count threshold (65%); requires visual review.`,
           },
         },
-      ],
+      ]),
     };
   }
 
   // First try marked-line extraction ([X], ✓, Selected:, X Party)
-  if (votingRule === 'RANKED_CHOICE') {
-    const { rankedParties, matchedLines, hasDuplicateRankNumbers, duplicateRanks } =
-      extractRankedPartiesFromText(rawText, parties);
-
-    if (hasDuplicateRankNumbers || rankedParties.length > maxSelections) {
-      return {
-        rawExtractedText: rawText,
-        votes: [
-          {
-            rowIndex: 1,
-            partyId: null,
-            status: 'OVERVOTE',
-            extractionMethod: 'PDF_TEXT',
-            confidenceScore: 92,
-            auditMetadata: {
-              matchedLines,
-              snippet: rawText.slice(0, 600),
-              reason: hasDuplicateRankNumbers
-                ? `Duplicate rank assignment detected for rank(s): ${duplicateRanks.join(', ')}.`
-                : `Ranked ${rankedParties.length} choices exceeding max allowed (${maxSelections}).`,
-            },
-          },
-        ],
-      };
-    }
-
-    if (rankedParties.length === 0) {
-      return {
-        rawExtractedText: rawText,
-        votes: [
-          {
-            rowIndex: 1,
-            partyId: null,
-            status: 'NEEDS_ADJUDICATION',
-            extractionMethod: 'PDF_TEXT',
-            confidenceScore: 30,
-            auditMetadata: {
-              snippet: rawText.slice(0, 600),
-              reason: 'No unambiguous numbered rank lines (e.g. "1. Party", "Rank 1: Party") detected in PDF.',
-            },
-          },
-        ],
-      };
-    }
-
-    return {
-      rawExtractedText: rawText,
-      votes: [
-        {
-          rowIndex: 1,
-          partyId: rankedParties[0].id,
-          status: 'COUNTED',
-          extractionMethod: 'PDF_TEXT',
-          confidenceScore: 95,
-          auditMetadata: {
-            votingRule: 'RANKED_CHOICE',
-            rankedPartyIds: rankedParties.map((p) => p.id),
-            rankedChoices: rankedParties.map((p) => p.shortCode || p.name),
-            matchedLines,
-            snippet: rawText.slice(0, 600),
-          },
-        },
-      ],
-    };
-  }
-
   const { matchedParties, matchedLines } = extractMarkedPartiesFromText(rawText, parties, true);
 
   if (matchedParties.length > maxSelections) {
     return {
       rawExtractedText: rawText,
-      votes: [
+      votes: withGuard([
         {
           rowIndex: 1,
           partyId: null,
@@ -861,32 +1039,34 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1, votingR
             reason: `OCR detected ${matchedParties.length} marked parties exceeding max_selections (${maxSelections}).`,
           },
         },
-      ],
+      ]),
     };
   }
 
   if (matchedParties.length >= 1 && matchedParties.length <= maxSelections && confidence >= 65) {
     return {
       rawExtractedText: rawText,
-      votes: matchedParties.map((party, idx) => ({
-        rowIndex: 1,
-        partyId: party.id,
-        status: 'COUNTED',
-        extractionMethod: 'OCR',
-        confidenceScore: confidence,
-        auditMetadata: {
-          selectionIndex: idx + 1,
-          ocrConfidence: confidence,
-          matchedLines,
-          ocrSnippet: rawText.slice(0, 600),
-        },
-      })),
+      votes: withGuard(
+        matchedParties.map((party, idx) => ({
+          rowIndex: 1,
+          partyId: party.id,
+          status: 'COUNTED',
+          extractionMethod: 'OCR',
+          confidenceScore: confidence,
+          auditMetadata: {
+            selectionIndex: idx + 1,
+            ocrConfidence: confidence,
+            matchedLines,
+            ocrSnippet: rawText.slice(0, 600),
+          },
+        }))
+      ),
     };
   }
 
   return {
     rawExtractedText: rawText,
-    votes: [
+    votes: withGuard([
       {
         rowIndex: 1,
         partyId: null,
@@ -904,6 +1084,6 @@ export async function parsePngBallot(buffer, parties, maxSelections = 1, votingR
               : `OCR confidence (${confidence.toFixed(1)}%) below auto-count threshold (65%); requires visual review.`,
         },
       },
-    ],
+    ]),
   };
 }
