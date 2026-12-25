@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
 import { AdjudicationModal } from '../components/AdjudicationModal.jsx';
@@ -61,6 +62,8 @@ export const BallotWorkspace = ({ initialTab = null }) => {
   const [previewUpload, setPreviewUpload] = useState(null);
   const [editingPartyIdx, setEditingPartyIdx] = useState(null);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [isCertifying, setIsCertifying] = useState(false);
+  const [showCertifyModal, setShowCertifyModal] = useState(false);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -341,8 +344,29 @@ export const BallotWorkspace = ({ initialTab = null }) => {
     }
   };
 
+  const handleCertifyElection = async () => {
+    if (!details?.election?.id || isCertifying) return;
+    setIsCertifying(true);
+    try {
+      const res = await apiClient.post(`/ballots/${details.election.id}/certify`);
+      if (res.success && res.data) {
+        setDetails(res.data);
+        setShowCertifyModal(false);
+        showToast(
+          'Election certified and permanently closed. Official tally PDFs are now stamped CERTIFIED FINAL.',
+          'success'
+        );
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to certify and close election.', 'error');
+    } finally {
+      setIsCertifying(false);
+    }
+  };
+
   const isLocked = Boolean(details?.election?.id);
   const election = details?.election;
+  const isClosed = election?.status === 'CLOSED';
   const activeParties = isLocked ? details?.parties || [] : parties.filter((p) => p.name.trim());
   const summary = details?.summary || {
     totalBallotsCast: 0,
@@ -394,8 +418,16 @@ export const BallotWorkspace = ({ initialTab = null }) => {
               </span>
             )}
             {isLocked && (
-              <span className="ls-badge ls-badge-success" style={{ textTransform: 'none' }}>
-                <i className="ri-lock-line" /> Setup Locked
+              <span
+                className="ls-badge ls-badge-success"
+                style={{
+                  textTransform: 'none',
+                  backgroundColor: isClosed ? '#064e3b' : undefined,
+                  color: isClosed ? '#ffffff' : undefined,
+                }}
+              >
+                <i className={isClosed ? 'ri-lock-2-fill' : 'ri-lock-line'} />{' '}
+                {isClosed ? 'Certified & Closed' : 'Setup Locked'}
               </span>
             )}
           </div>
@@ -1029,7 +1061,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
               </div>
 
               {/* Dropzone */}
-              {election.status === 'CLOSED' && (
+              {isClosed && (
                 <div
                   role="status"
                   style={{
@@ -1048,7 +1080,7 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                   }}
                 >
                   <span>
-                    <i className="ri-verified-badge-line" /> <strong>Certified Results Published:</strong> Ballot uploads are locked while public results are certified.
+                    <i className="ri-lock-2-fill" /> <strong>Election Certified &amp; Closed:</strong> Further ballot uploads, edits, and batch removals are permanently locked.
                   </span>
                   <button
                     type="button"
@@ -1056,29 +1088,30 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                     onClick={() => setStep(4)}
                     style={{ borderRadius: '9999px' }}
                   >
-                    Manage Certification in Step 4 &rarr;
+                    View Certified Final Tallies &rarr;
                   </button>
                 </div>
               )}
               <div
                 role="button"
-                tabIndex={0}
-                onClick={() => !isUploading && election.status !== 'CLOSED' && fileInputRef.current?.click()}
+                tabIndex={isClosed ? -1 : 0}
+                aria-disabled={isClosed}
+                onClick={() => !isUploading && !isClosed && fileInputRef.current?.click()}
                 onKeyDown={(e) => {
-                  if ((e.key === 'Enter' || e.key === ' ') && !isUploading) {
+                  if ((e.key === 'Enter' || e.key === ' ') && !isUploading && !isClosed) {
                     e.preventDefault();
                     fileInputRef.current?.click();
                   }
                 }}
                 onDragOver={(e) => {
                   e.preventDefault();
-                  setIsDragOver(true);
+                  if (!isClosed) setIsDragOver(true);
                 }}
                 onDragLeave={() => setIsDragOver(false)}
                 onDrop={(e) => {
                   e.preventDefault();
                   setIsDragOver(false);
-                  handleFilesSelected(e.dataTransfer.files);
+                  if (!isClosed) handleFilesSelected(e.dataTransfer.files);
                 }}
                 style={{
                   padding: '38px 24px',
@@ -1086,7 +1119,9 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                   border: `2px dashed ${isDragOver ? '#6d28d9' : '#cbd5e1'}`,
                   backgroundColor: isDragOver ? '#f5f3ff' : '#f8fafc',
                   textAlign: 'center',
-                  cursor: isUploading ? 'wait' : 'pointer',
+                  cursor: isClosed ? 'not-allowed' : isUploading ? 'wait' : 'pointer',
+                  opacity: isClosed ? 0.5 : 1,
+                  pointerEvents: isClosed ? 'none' : 'auto',
                   transition: 'all 0.15s ease',
                 }}
               >
@@ -1397,9 +1432,101 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                 {summary.pendingAdjudication}
               </div>
               <span style={{ fontSize: '12px', color: summary.pendingAdjudication > 0 ? '#b45309' : '#059669', fontWeight: 600 }}>
-                {summary.isOfficial ? 'Official Final Tally' : summary.pendingAdjudication > 0 ? 'Unofficial until resolved' : 'Awaiting ballots'}
+                {isClosed
+                  ? 'Certified Final (Closed)'
+                  : summary.isOfficial
+                  ? 'Official Final Tally'
+                  : summary.pendingAdjudication > 0
+                  ? 'Unofficial until resolved'
+                  : 'Awaiting ballots'}
               </span>
             </div>
+          </div>
+
+          {/* Certify & Close Election (CLOSED Status) Panel */}
+          <div
+            className="ls-card"
+            style={{
+              border: isClosed ? '1.5px solid #059669' : '1px solid #e2e8f0',
+              background: isClosed
+                ? 'linear-gradient(180deg, #ecfdf5 0%, #ffffff 75%)'
+                : '#ffffff',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '16px',
+              }}
+            >
+              <div style={{ flex: '1 1 380px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                  <h2 className="ls-card-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <i
+                      className={isClosed ? 'ri-shield-check-fill' : 'ri-lock-2-line'}
+                      style={{ color: isClosed ? '#059669' : '#0f172a' }}
+                    />
+                    <span>
+                      {isClosed ? 'Election Certified & Closed' : 'Certify & Close Election'}
+                    </span>
+                  </h2>
+                  {isClosed && (
+                    <span
+                      className="ls-badge"
+                      style={{
+                        backgroundColor: '#064e3b',
+                        color: '#34d399',
+                        border: '1px solid #059669',
+                        fontSize: '11px',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      CERTIFIED FINAL
+                    </span>
+                  )}
+                </div>
+                <p style={{ fontSize: '13.5px', color: '#475569', margin: 0, lineHeight: 1.5 }}>
+                  {isClosed
+                    ? `Certified final${election.certifiedAt ? ` on ${new Date(election.certifiedAt).toLocaleString()}` : ''}${election.certifiedBy ? ` by ${election.certifiedBy}` : ''}. Uploads, vote modifications, and batch removals are permanently locked and logged in Audit Logs.`
+                    : 'Finalize tabulation by locking against any further uploads or removals, logging certification to Audit Logs, and stamping exported tally PDFs as CERTIFIED FINAL.'}
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                {isClosed ? (
+                  <a
+                    href={`/api/v1/ballots/${election.id}/export?format=pdf`}
+                    className="ls-btn ls-btn-primary"
+                    style={{ borderRadius: '9999px', backgroundColor: '#059669', borderColor: '#059669' }}
+                  >
+                    <i className="ri-file-pdf-2-line" /> Download CERTIFIED FINAL PDF
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="ls-btn ls-btn-primary"
+                    disabled={summary.pendingAdjudication > 0 || isCertifying}
+                    onClick={() => setShowCertifyModal(true)}
+                    style={{
+                      borderRadius: '9999px',
+                      backgroundColor: summary.pendingAdjudication === 0 ? '#0f172a' : '#94a3b8',
+                      borderColor: summary.pendingAdjudication === 0 ? '#0f172a' : '#94a3b8',
+                    }}
+                  >
+                    <i className="ri-shield-check-line" /> Certify &amp; Close Election
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {!isClosed && summary.pendingAdjudication > 0 && (
+              <div style={{ marginTop: '10px', fontSize: '12.5px', color: '#b45309' }}>
+                <i className="ri-alert-line" /> Resolve all {summary.pendingAdjudication} pending adjudication item(s) before certifying and closing this election.
+              </div>
+            )}
           </div>
 
           {/* Public Read-Only Certified Results Publishing Panel */}
@@ -1690,17 +1817,19 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                   Cryptographic SHA-256 manifest of all processed ballot batches
                 </p>
               </div>
-              <button
-                type="button"
-                className="ls-btn ls-btn-outline ls-btn-sm"
-                onClick={() => {
-                  setStep(3);
-                  setStep3SubTab('upload');
-                }}
-                style={{ borderRadius: '9999px' }}
-              >
-                <i className="ri-upload-cloud-2-line" /> Upload More Ballots
-              </button>
+              {!isClosed && (
+                <button
+                  type="button"
+                  className="ls-btn ls-btn-outline ls-btn-sm"
+                  onClick={() => {
+                    setStep(3);
+                    setStep3SubTab('upload');
+                  }}
+                  style={{ borderRadius: '9999px' }}
+                >
+                  <i className="ri-upload-cloud-2-line" /> Upload More Ballots
+                </button>
+              )}
             </div>
 
             {uploads.length === 0 ? (
@@ -1784,14 +1913,16 @@ export const BallotWorkspace = ({ initialTab = null }) => {
                             >
                               <i className="ri-eye-line" /> Preview
                             </button>
-                            <button
-                              type="button"
-                              className="ls-btn ls-btn-outline ls-btn-sm"
-                              onClick={() => handleDeleteUpload(u)}
-                              style={{ color: '#ef4444', borderColor: '#fecaca' }}
-                            >
-                              <i className="ri-delete-bin-line" /> Remove
-                            </button>
+                            {!isClosed && (
+                              <button
+                                type="button"
+                                className="ls-btn ls-btn-outline ls-btn-sm"
+                                onClick={() => handleDeleteUpload(u)}
+                                style={{ color: '#ef4444', borderColor: '#fecaca' }}
+                              >
+                                <i className="ri-delete-bin-line" /> Remove
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1917,6 +2048,114 @@ export const BallotWorkspace = ({ initialTab = null }) => {
           </div>
         </div>
       )}
+
+      {/* Certify & Close Confirmation Modal */}
+      {showCertifyModal &&
+        isLocked &&
+        createPortal(
+          <div
+            className="ls-modal-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="certify-close-modal-title"
+            style={{
+              backgroundColor: 'rgba(15, 23, 42, 0.28)',
+              backdropFilter: 'blur(3px)',
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isCertifying) setShowCertifyModal(false);
+            }}
+          >
+            <div className="ls-modal" style={{ maxWidth: '490px', width: '94vw' }}>
+              <div className="ls-modal-header">
+                <h3 id="certify-close-modal-title" className="ls-modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <i className="ri-shield-check-line" style={{ color: '#059669' }} />
+                  <span>Certify &amp; Close Election</span>
+                </h3>
+                <button
+                  type="button"
+                  className="ls-modal-close-btn"
+                  onClick={() => !isCertifying && setShowCertifyModal(false)}
+                  aria-label="Close modal"
+                >
+                  <i className="ri-close-line" />
+                </button>
+              </div>
+              <div className="ls-modal-body">
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: '10px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    marginBottom: '14px',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: '15px', color: '#0f172a', marginBottom: '4px' }}>
+                    {election.title}
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '8px' }}>
+                    {election.country} &rsaquo; {election.stateRegion} &rsaquo; {election.district}
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', fontSize: '12px', color: '#64748b' }}>
+                    <span className="ls-mono-chip" style={{ fontSize: '11px' }}>{election.electionCode}</span>
+                    <span>&bull;</span>
+                    <span><strong>{summary.totalBallotsCast}</strong> Ballots Cast</span>
+                    <span>&bull;</span>
+                    <span><strong>{summary.validVotes}</strong> Valid Votes</span>
+                  </div>
+                </div>
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: '10px',
+                    backgroundColor: '#ecfdf5',
+                    border: '1px solid #a7f3d0',
+                    color: '#065f46',
+                    fontSize: '13px',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <strong>Permanent Certification Effects:</strong>
+                  <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                    <li>Locks election against all further uploads, removals, and adjudications.</li>
+                    <li>Records an immutable certification entry in Administrator Audit Logs.</li>
+                    <li>Stamps exported tally PDFs as <strong>CERTIFIED FINAL</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+              <div className="ls-modal-footer">
+                <button
+                  type="button"
+                  className="ls-btn ls-btn-outline ls-btn-sm"
+                  onClick={() => setShowCertifyModal(false)}
+                  disabled={isCertifying}
+                  style={{ borderRadius: '9999px' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="ls-btn ls-btn-primary ls-btn-sm"
+                  onClick={handleCertifyElection}
+                  disabled={isCertifying}
+                  style={{ borderRadius: '9999px', backgroundColor: '#059669', borderColor: '#059669' }}
+                >
+                  {isCertifying ? (
+                    <>
+                      <i className="ri-loader-4-line ri-spin" /> Certifying...
+                    </>
+                  ) : (
+                    <>
+                      <i className="ri-shield-check-fill" /> Confirm &amp; Certify Final
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

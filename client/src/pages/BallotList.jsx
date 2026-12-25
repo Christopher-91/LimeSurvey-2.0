@@ -288,7 +288,20 @@ export const BallotList = () => {
                       {el.summary?.validVotes || 0}
                     </td>
                     <td>
-                      {pending > 0 ? (
+                      {el.status === 'CLOSED' ? (
+                        <span
+                          className="ls-badge"
+                          style={{
+                            backgroundColor: '#064e3b',
+                            color: '#34d399',
+                            border: '1px solid #059669',
+                            textTransform: 'none',
+                            fontWeight: 600,
+                          }}
+                        >
+                          <i className="ri-lock-2-fill" /> Certified Final
+                        </span>
+                      ) : pending > 0 ? (
                         <span
                           className="ls-badge"
                           style={{

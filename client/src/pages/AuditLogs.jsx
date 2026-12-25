@@ -306,6 +306,23 @@ export const AuditLogs = () => {
             >
               <i className="ri-logout-box-r-line" /> Logouts Only
             </button>
+            <button
+              type="button"
+              onClick={() => setActionFilter('BALLOT_ELECTION_CERTIFIED')}
+              className="ls-btn ls-btn-sm"
+              style={{
+                backgroundColor: actionFilter === 'BALLOT_ELECTION_CERTIFIED' ? '#ffffff' : 'transparent',
+                color: actionFilter === 'BALLOT_ELECTION_CERTIFIED' ? '#059669' : '#64748b',
+                boxShadow: actionFilter === 'BALLOT_ELECTION_CERTIFIED' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                border: 'none',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+              }}
+            >
+              <i className="ri-shield-check-line" /> Certifications
+            </button>
           </div>
 
           {/* Search Input Form */}
@@ -368,8 +385,21 @@ export const AuditLogs = () => {
               <tbody>
                 {logs.map((log) => {
                   const isLogin = log.action === 'LOGIN';
+                  const isCertified = log.action === 'BALLOT_ELECTION_CERTIFIED';
+                  const isPublished = log.action === 'BALLOT_RESULTS_PUBLISHED';
+                  const isBallotAction = log.action?.startsWith('BALLOT_');
                   const adminName = log.fullName || log.user?.fullName || log.username || 'Administrator';
                   const adminEmail = log.email || log.user?.email || '—';
+
+                  const badgeMeta = isLogin
+                    ? { bg: '#eef2ff', color: '#3730a3', border: '#c7d2fe', icon: 'ri-login-box-line', label: 'LOGIN' }
+                    : isCertified
+                    ? { bg: '#ecfdf5', color: '#065f46', border: '#6ee7b7', icon: 'ri-shield-check-fill', label: 'ELECTION CERTIFIED' }
+                    : isPublished
+                    ? { bg: '#f5f3ff', color: '#5b21b6', border: '#ddd6fe', icon: 'ri-verified-badge-line', label: 'RESULTS PUBLISHED' }
+                    : isBallotAction
+                    ? { bg: '#f8fafc', color: '#334155', border: '#cbd5e1', icon: 'ri-inbox-archive-line', label: log.action.replace(/_/g, ' ') }
+                    : { bg: '#f1f5f9', color: '#475569', border: '#e2e8f0', icon: 'ri-logout-box-r-line', label: log.action || 'LOGOUT' };
 
                   return (
                     <tr key={log.id}>
@@ -380,9 +410,9 @@ export const AuditLogs = () => {
                         <span
                           className="ls-badge"
                           style={{
-                            backgroundColor: isLogin ? '#eef2ff' : '#f1f5f9',
-                            color: isLogin ? '#3730a3' : '#475569',
-                            border: isLogin ? '1px solid #c7d2fe' : '1px solid #e2e8f0',
+                            backgroundColor: badgeMeta.bg,
+                            color: badgeMeta.color,
+                            border: `1px solid ${badgeMeta.border}`,
                             fontSize: '11px',
                             fontWeight: 700,
                             letterSpacing: '0.4px',
@@ -392,9 +422,15 @@ export const AuditLogs = () => {
                             padding: '3px 8px',
                           }}
                         >
-                          <i className={isLogin ? 'ri-login-box-line' : 'ri-logout-box-r-line'} />
-                          {isLogin ? 'LOGIN' : 'LOGOUT'}
+                          <i className={badgeMeta.icon} />
+                          {badgeMeta.label}
                         </span>
+                        {log.details?.electionCode && (
+                          <div style={{ marginTop: '4px', fontSize: '11.5px', color: '#64748b' }}>
+                            <code className="ls-mono-chip" style={{ fontSize: '10.5px' }}>{log.details.electionCode}</code>
+                            {log.details.title ? ` ${log.details.title}` : ''}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
