@@ -141,6 +141,18 @@ export class BallotController {
     }
   }
 
+  static async certify(req, res, next) {
+    try {
+      const data = await BallotService.certifyElection(req.params.id, req.user);
+      res.status(200).json({
+        success: true,
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async publishResults(req, res, next) {
     try {
       const publish = req.body?.publish !== false;

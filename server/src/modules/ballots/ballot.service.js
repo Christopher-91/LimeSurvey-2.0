@@ -905,11 +905,18 @@ export class BallotService {
 
     const vote = await prisma.ballotVote.findFirst({
       where: { id: vId, ballotElectionId: eId },
+      include: { election: { select: { status: true } } },
     });
 
     if (!vote) {
       const err = new Error('Ballot vote record not found for this election.');
       err.statusCode = 404;
+      throw err;
+    }
+
+    if (vote.election?.status === 'CLOSED') {
+      const err = new Error('This election is certified and closed; votes cannot be modified.');
+      err.statusCode = 400;
       throw err;
     }
 
@@ -1047,10 +1054,16 @@ export class BallotService {
 
     const upload = await prisma.ballotUpload.findFirst({
       where: { id: uId, ballotElectionId: eId },
+      include: { election: { select: { status: true } } },
     });
     if (!upload) {
       const err = new Error('Ballot upload not found for this election.');
       err.statusCode = 404;
+      throw err;
+    }
+    if (upload.election?.status === 'CLOSED') {
+      const err = new Error('This election is certified and closed; uploaded ballot batches cannot be removed.');
+      err.statusCode = 400;
       throw err;
     }
 
@@ -1069,6 +1082,58 @@ export class BallotService {
         status: 'READY_FOR_UPLOAD',
       },
     });
+    return this.getElectionDetails(eId);
+  }
+
+  static async certifyElection(electionId, adminUser = null) {
+    const details = await this.getElectionDetails(electionId);
+    const eId = details.election.id;
+
+    if (details.election.status === 'CLOSED' && details.election.certifiedAt) {
+      const err = new Error('This election is already certified and closed.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (details.summary.pendingAdjudication > 0) {
+      const err = new Error(
+        `Resolve all ${details.summary.pendingAdjudication} pending adjudication item(s) before certifying and closing this election.`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const certifiedAt = new Date();
+    const certifierName = adminUser?.fullName || adminUser?.username || 'Administrator';
+
+    await prisma.ballotElection.update({
+      where: { id: eId },
+      data: {
+        status: 'CLOSED',
+        certifiedAt,
+        certifiedBy: certifierName,
+      },
+    });
+
+    if (adminUser) {
+      await AuditService.log({
+        userId: adminUser.id,
+        username: adminUser.username,
+        email: adminUser.email,
+        fullName: adminUser.fullName,
+        action: 'BALLOT_ELECTION_CERTIFIED',
+        details: {
+          ballotElectionId: eId,
+          title: details.election.title,
+          electionCode: details.election.electionCode,
+          totalBallotsCast: details.summary.totalBallotsCast,
+          validVotes: details.summary.validVotes,
+          manifestDigest: details.summary.manifestDigest,
+          certifiedAt: certifiedAt.toISOString(),
+        },
+      });
+    }
+
     return this.getElectionDetails(eId);
   }
 
@@ -1419,6 +1484,7 @@ export class BallotService {
 
     if (fmt === 'csv') {
       const isRanked = election.votingRule === 'RANKED_CHOICE';
+      const isCertifiedFinal = election.status === 'CLOSED';
       const lines = [
         `"OFFICIAL ELECTION TALLY REPORT"`,
         `"Election Title","${election.title.replace(/"/g, '""')}"`,
@@ -1426,7 +1492,19 @@ export class BallotService {
         `"Voting Rule","${isRanked ? 'Ranked-Choice (Instant-Runoff)' : `Vote for ${election.maxSelections}`}"`,
         `"Jurisdiction","${election.country} > ${election.stateRegion} > ${election.district}"`,
         `"Generated At","${new Date().toISOString()}"`,
-        `"Status","${summary.isOfficial ? 'OFFICIAL FINAL TALLY' : 'UNOFFICIAL (PENDING ADJUDICATION)'}"`,
+        `"Status","${
+          isCertifiedFinal
+            ? 'CERTIFIED FINAL (CLOSED)'
+            : summary.isOfficial
+            ? 'OFFICIAL FINAL TALLY'
+            : 'UNOFFICIAL (PENDING ADJUDICATION)'
+        }"`,
+        ...(isCertifiedFinal && election.certifiedAt
+          ? [
+              `"Certified At","${new Date(election.certifiedAt).toISOString()}"`,
+              `"Certified By","${(election.certifiedBy || 'Administrator').replace(/"/g, '""')}"`,
+            ]
+          : []),
         ``,
         `"SUMMARY METRICS","COUNT"`,
         `"Total Ballots Cast",${summary.totalBallotsCast}`,
@@ -1497,9 +1575,10 @@ export class BallotService {
         doc.on('error', reject);
 
         // Header Banner
-        doc.rect(45, 40, 505, 86).fill('#0f172a');
-        doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(17).text('OFFICIAL ELECTION TABULATION REPORT', 62, 54);
-        doc.font('Helvetica').fontSize(10.5).fillColor('#e2e8f0').text(election.title, 62, 77);
+        const isCertifiedFinal = election.status === 'CLOSED';
+        doc.rect(45, 40, 505, 88).fill('#0f172a');
+        doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(17).text('OFFICIAL ELECTION TABULATION REPORT', 62, 54, { width: 350 });
+        doc.font('Helvetica').fontSize(10.5).fillColor('#e2e8f0').text(election.title, 62, 77, { width: 350 });
         doc
           .font('Helvetica')
           .fontSize(9.5)
@@ -1507,19 +1586,45 @@ export class BallotService {
           .text(
             `${election.country}  >  ${election.stateRegion}  >  ${election.district}   •   Code: ${election.electionCode}`,
             62,
-            95
+            95,
+            { width: 350 }
           );
         doc
           .font('Helvetica-Bold')
-          .fontSize(9)
-          .fillColor(summary.isOfficial ? '#34d399' : '#fbbf24')
+          .fontSize(8.5)
+          .fillColor(isCertifiedFinal || summary.isOfficial ? '#34d399' : '#fbbf24')
           .text(
-            summary.isOfficial
+            isCertifiedFinal
+              ? `STATUS: CERTIFIED FINAL (CLOSED${election.certifiedBy ? ` BY ${election.certifiedBy.toUpperCase()}` : ''})`
+              : summary.isOfficial
               ? 'STATUS: OFFICIAL TALLY (ALL BALLOTS ADJUDICATED)'
               : `STATUS: UNOFFICIAL TALLY (${summary.pendingAdjudication} BALLOTS PENDING ADJUDICATION)`,
             62,
-            110
+            111,
+            { width: 470 }
           );
+
+        if (isCertifiedFinal) {
+          doc
+            .roundedRect(420, 50, 118, 28, 4)
+            .lineWidth(1.5)
+            .fillAndStroke('#064e3b', '#34d399');
+          doc
+            .fillColor('#34d399')
+            .font('Helvetica-Bold')
+            .fontSize(10)
+            .text('CERTIFIED FINAL', 420, 59, { width: 118, align: 'center' });
+          if (election.certifiedAt) {
+            doc
+              .fillColor('#a7f3d0')
+              .font('Helvetica')
+              .fontSize(7)
+              .text(new Date(election.certifiedAt).toISOString().split('T')[0], 420, 82, {
+                width: 118,
+                align: 'center',
+              });
+          }
+        }
 
         let y = 144;
         // KPI Summary Row

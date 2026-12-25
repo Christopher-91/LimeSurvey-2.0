@@ -35,6 +35,7 @@ router.get('/jurisdictions', ...adminOnly, BallotController.getJurisdictions);
 router.post('/', ...adminOnly, BallotController.create);
 router.get('/', ...adminOnly, BallotController.list);
 router.get('/:id', ...adminOnly, BallotController.getDetails);
+router.post('/:id/certify', ...adminOnly, BallotController.certify);
 router.patch('/:id/publish', ...adminOnly, BallotController.publishResults);
 router.delete('/:id', ...adminOnly, BallotController.deleteElection);
 router.get('/:id/template', ...adminOnly, BallotController.downloadTemplate);
