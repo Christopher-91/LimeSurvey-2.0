@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcrypt';
+import { PDFParse } from 'pdf-parse';
 import PDFDocument from 'pdfkit';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -335,6 +336,45 @@ describe('Ballot Voting & Tabulation Module', () => {
 
       const hiddenAfterUnpublish = await request(app).get(`/api/v1/ballots/public/${elCode}`);
       expect(hiddenAfterUnpublish.status).toBe(404);
+
+      // Certify & Close Election once pendingAdjudication === 0
+      const certifyRes = await request(app)
+        .post(`/api/v1/ballots/${electionId}/certify`)
+        .set('Authorization', authHeader);
+      expect(certifyRes.status).toBe(200);
+      expect(certifyRes.body.data.election.status).toBe('CLOSED');
+      expect(certifyRes.body.data.election.certifiedAt).toBeTruthy();
+
+      // Audit Log recorded BALLOT_ELECTION_CERTIFIED
+      const certAudit = await prisma.auditLog.findFirst({
+        where: { action: 'BALLOT_ELECTION_CERTIFIED', userId: admin.id },
+        orderBy: { timestamp: 'desc' },
+      });
+      expect(certAudit).toBeTruthy();
+      expect(certAudit.details?.electionCode).toBe(elCode);
+
+      // Exported Tally PDF is stamped CERTIFIED FINAL
+      const certifiedPdfExport = await BallotService.exportTallyReport(electionId, 'pdf');
+      const pdfParser = new PDFParse({ data: certifiedPdfExport.buffer });
+      const parsedPdf = await pdfParser.getText();
+      await pdfParser.destroy();
+      expect(parsedPdf.text).toContain('CERTIFIED FINAL');
+
+      // Closed election locks against further uploads and removals
+      const blockedUploadAfterClose = await request(app)
+        .post(`/api/v1/ballots/${electionId}/upload`)
+        .set('Authorization', authHeader)
+        .attach('ballots', Buffer.from('ballot_id,selected_party\nB99,CDU', 'utf8'), {
+          filename: 'after_close.csv',
+          contentType: 'text/csv',
+        });
+      expect(blockedUploadAfterClose.status).toBe(400);
+
+      const firstUploadId = certifyRes.body.data.uploads[0]?.id;
+      const blockedDeleteAfterClose = await request(app)
+        .delete(`/api/v1/ballots/${electionId}/uploads/${firstUploadId}`)
+        .set('Authorization', authHeader);
+      expect(blockedDeleteAfterClose.status).toBe(400);
 
       // Delete the election via HTTP DELETE endpoint and confirm 404 afterwards
       const delRes = await request(app)
