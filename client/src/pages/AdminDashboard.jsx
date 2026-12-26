@@ -1,14 +1,20 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../api/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../context/ToastContext.jsx';
 
 export const AdminDashboard = () => {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [surveys, setSurveys] = useState([]);
   const [ballots, setBallots] = useState([]);
   const [dashboardTab, setDashboardTab] = useState('surveys'); // 'surveys' | 'ballots'
   const [isLoading, setIsLoading] = useState(true);
+  const [surveyToDelete, setSurveyToDelete] = useState(null);
+  const [permanentDelete, setPermanentDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     const fetchAdminData = async () => {
@@ -31,6 +37,37 @@ export const AdminDashboard = () => {
     };
     fetchAdminData();
   }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && surveyToDelete && !isDeleting) {
+        setSurveyToDelete(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [surveyToDelete, isDeleting]);
+
+  const handleConfirmDelete = async () => {
+    if (!surveyToDelete || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const url = permanentDelete
+        ? `/surveys/${surveyToDelete.id}?permanent=true`
+        : `/surveys/${surveyToDelete.id}`;
+      const res = await apiClient.delete(url);
+      if (res.success) {
+        showToast(res.data?.message || 'Survey successfully deleted.', 'success');
+        setSurveys((prev) => prev.filter((item) => item.id !== surveyToDelete.id));
+        setSurveyToDelete(null);
+        setPermanentDelete(false);
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to delete survey', 'error');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const totalResponses = surveys.reduce((acc, s) => acc + (s._count?.responses || 0), 0);
   const totalQuestions = surveys.reduce((acc, s) => acc + (s._count?.questions || 0), 0);
@@ -551,7 +588,7 @@ export const AdminDashboard = () => {
                   <th style={{ width: '90px', textAlign: 'center' }}>Questions</th>
                   <th style={{ width: '100px', textAlign: 'center' }}>Submissions</th>
                   <th style={{ width: '80px', textAlign: 'center' }}>Voters</th>
-                  <th style={{ width: '220px', minWidth: '220px', textAlign: 'right' }}>Actions</th>
+                  <th style={{ width: '260px', minWidth: '260px', textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -640,6 +677,22 @@ export const AdminDashboard = () => {
                         >
                           <i className="ri-external-link-line" />
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPermanentDelete(false);
+                            setSurveyToDelete(s);
+                          }}
+                          className="ls-btn ls-btn-outline ls-btn-sm"
+                          title="Delete Survey"
+                          aria-label={`Delete survey ${s.title}`}
+                          style={{
+                            color: '#dc2626',
+                            borderColor: '#fecaca',
+                          }}
+                        >
+                          <i className="ri-delete-bin-line" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -682,6 +735,160 @@ export const AdminDashboard = () => {
           <i className="ri-external-link-line" /> OpenAPI Documentation &rarr;
         </a>
       </footer>
+
+      {surveyToDelete &&
+        createPortal(
+          <div
+            className="ls-modal-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dashboard-delete-survey-title"
+            style={{
+              backgroundColor: 'rgba(15, 23, 42, 0.28)',
+              backdropFilter: 'blur(3px)',
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isDeleting) {
+                setSurveyToDelete(null);
+              }
+            }}
+          >
+            <div className="ls-modal" style={{ maxWidth: '480px', width: '94vw' }}>
+              <div className="ls-modal-header">
+                <h3
+                  id="dashboard-delete-survey-title"
+                  className="ls-modal-title"
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <i className="ri-delete-bin-line" style={{ color: '#dc2626' }} />
+                  <span>Delete Survey</span>
+                </h3>
+                <button
+                  type="button"
+                  className="ls-modal-close-btn"
+                  onClick={() => !isDeleting && setSurveyToDelete(null)}
+                  aria-label="Close modal"
+                >
+                  <i className="ri-close-line" />
+                </button>
+              </div>
+
+              <div className="ls-modal-body">
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: '10px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    marginBottom: '14px',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: '15px', color: '#0f172a', marginBottom: '4px' }}>
+                    {surveyToDelete.title}
+                  </div>
+                  {surveyToDelete.description && (
+                    <div style={{ fontSize: '12.5px', color: '#64748b', marginBottom: '8px' }}>
+                      {surveyToDelete.description}
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '12px',
+                      marginTop: '10px',
+                      paddingTop: '10px',
+                      borderTop: '1px solid #e2e8f0',
+                      fontSize: '12px',
+                      color: '#475569',
+                    }}
+                  >
+                    <span>
+                      <strong style={{ color: '#0f172a' }}>{surveyToDelete._count?.questions || 0}</strong> Questions
+                    </span>
+                    <span>&bull;</span>
+                    <span>
+                      <strong style={{ color: '#0f172a' }}>{surveyToDelete._count?.responses || 0}</strong> Submissions
+                    </span>
+                    <span>&bull;</span>
+                    <span>
+                      <strong style={{ color: '#0f172a' }}>{surveyToDelete._count?.voters || 0}</strong> Voters
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    borderRadius: '10px',
+                    padding: '10px 14px',
+                    fontSize: '13px',
+                    color: '#991b1b',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '8px',
+                  }}
+                >
+                  <i className="ri-error-warning-line" style={{ fontSize: '16px', marginTop: '1px', flexShrink: 0 }} />
+                  <span>
+                    This will unpublish the survey and remove it from active listings and participant view.
+                  </span>
+                </div>
+
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    marginTop: '14px',
+                    fontSize: '13px',
+                    color: '#475569',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={permanentDelete}
+                    onChange={(e) => setPermanentDelete(e.target.checked)}
+                    disabled={isDeleting}
+                  />
+                  <span>Permanently purge survey and all associated records from database</span>
+                </label>
+              </div>
+
+              <div className="ls-modal-footer">
+                <button
+                  type="button"
+                  className="ls-btn ls-btn-outline ls-btn-sm"
+                  onClick={() => setSurveyToDelete(null)}
+                  disabled={isDeleting}
+                  style={{ borderRadius: '9999px' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="ls-btn ls-btn-danger ls-btn-sm"
+                  onClick={handleConfirmDelete}
+                  disabled={isDeleting}
+                  style={{ borderRadius: '9999px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  {isDeleting ? (
+                    <>
+                      <i className="ri-loader-4-line ri-spin" /> Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <i className="ri-delete-bin-line" /> Delete Survey
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
